@@ -1,0 +1,21 @@
+services:
+  app:
+    image: ${APP_IMAGE:?Supply a verified image ID}
+    user: "@APP_UID@:@WEB_UID@"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 96
+    mem_limit: 1g
+    cpus: 2
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    environment:
+      INFRAME_CONFIG: /etc/observer.json
+      INFRAME_DATA: /data
+    volumes:
+      - {type: bind, source: "@LOCAL@/app.json", target: /etc/app.json, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "@LOCAL@/observer.json", target: /etc/observer.json, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "@LOCAL@/data", target: /data, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "@LOCAL@/sockets", target: /run/app, bind: {create_host_path: false}}

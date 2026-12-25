@@ -1,0 +1,26 @@
+# Installing In Frame on a private NAS
+
+Use an administrator-managed Linux Docker host with UGOS accounts, systemd, nginx auth_request, HTTPS and the [House Apps prerequisites](house_apps/README.md). This path uses a private Unix socket with no published container port. The phone authenticates to the host. The application checks the single trusted member header against the installed member map and validates the origin. Only include members allowed to see the entire configured catalog and shared screens. Local loopback mode is for development only.
+
+## Bootstrap
+
+1. Review [the example](house_apps/example.json) and make a private installation file outside Git. Choose unused numeric service IDs, an account allowlist, at least one administrator, an unused data path, an independent public signing key and the verified NAS certificate fingerprint. Supply the private dependency directory described in the House Apps guide. Keep the slug `in-frame` for upstream releases.
+2. Set the HTTPS origin and a private LAN. For more than one subnet, set `additional_lans` to a list of RFC 1918 CIDRs. For an existing TLS proxy, replace `ip`, `key` and `cert` with `"reverse_proxy":{"listen_ip":"172.20.0.1","listen_port":8764,"trusted_ip":"172.20.0.2"}` using your private bridge addresses. Preserve Host, overwrite X-Forwarded-For at the edge, and permit only the configured peer. Do not publish this listener to the internet.
+3. Follow the [first-install procedure](house_apps/README.md). The installer creates fresh paths and host units. Before bootstrapping, place an owner-readable `observer.json` in the configured local directory beside `app.json`. Use the [observer format](../README.md), with a Jellyfin URL reachable from the container. Give only the app UID access to the observer file. Copy approved [runtime data](../DATA.md) under `data/` there. Check the app UID can read the entire tree. The container mounts it read-only. No media share or Docker socket is required.
+4. Validate nginx and the units. Verify the dedicated release public key independently, then bootstrap a signed version. For an offline bootstrap the administrator can stage the same two signed release files under `/etc/in-frame/update/seed/TAG/`. Verify the private health probe, anonymous redirect, household sign-in, film search and screen selection before enabling automatic checks. Keep the old deployment available until the new one passes. Test wired and Wi-Fi clients.
+5. In Settings, members can manage their account and sign out. Administrators can open **Updates**. Use Manual until you have tested an update and rollback. The host authenticates administrators independently of the app.
+
+## Shipping an update
+
+The update channel consumes signed releases. Pushing a branch alone cannot deploy code. Run tests and build from a clean, reviewed commit. Keep a dedicated Ed25519 private key on the release machine. Publish only the signed app bundle, its detached signature and reviewed release notes. For example, from the repository root on a release machine:
+
+```sh
+python -m unittest discover
+docker build -f deploy/Dockerfile -t in-frame-test .
+python deploy/house_apps/package_release.py v0.1.0-preview.1 --app in-frame --key ~/.ssh/in-frame-release
+gh release create v0.1.0-preview.1 dist/v0.1.0-preview.1/app.json dist/v0.1.0-preview.1/app.json.sig --target "$(git rev-parse HEAD)" --prerelease --notes-file RELEASE.md
+```
+
+The companion polls GitHub, verifies the app-specific signature and exact file list, builds with its host-owned Dockerfile, runs an isolated preflight, waits for idle and checks the candidate's socket. On a failed health check it restores the previous image when one exists. Explicit rollback switches to Manual. A fresh install has no previous image.
+
+The login broker, proxy, trusted key, host templates, dependencies, compose settings and data imports stay outside the signed code update. Review those separately. Back up the data and host configuration before migrations. Rolling back the image cannot reverse a migration. A move to a different release key requires an administrator to verify and install the replacement independently.

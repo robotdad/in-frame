@@ -1,0 +1,25 @@
+{
+  "app": "in-frame",
+  "title": "In Frame",
+  "repo": "robotdad/in-frame",
+  "origin": "https://inframe.example.test",
+  "ip": "192.168.50.5",
+  "lan": "192.168.50.0/24",
+  "local": "/srv/in-frame",
+  "auth_uid": 21003,
+  "web_uid": 21002,
+  "app_uid": 21001,
+  "accounts": {
+    "alice": "Alice",
+    "bob": "Bob"
+  },
+  "admins": [
+    "alice"
+  ],
+  "certificate_sha256": "REPLACE_WITH_VERIFIED_UGOS_SHA256",
+  "key": "/private/site.key",
+  "cert": "/private/site.crt",
+  "signer": "/private/release.pub",
+  "libs": "/private/libs",
+  "preflight": "import hosted,core,uvicorn; assert b'In Frame' in core.resource(core.Library(None),'')[0]"
+}

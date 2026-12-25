@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Updates · @TITLE@</title>
+@HOUSE_THEME@
+<body class="updates-page">
+<main>
+<header><a class="brand" href="/">@BRAND_MARK@<span>@TITLE@</span></a><a href="/">← Gallery</a></header>
+<h1>Updates</h1><p id="message" role="status">Checking access…</p>
+<button id="signin" class="primary" hidden>Sign in</button>
+<div id="details" hidden>
+<p id="phase"></p><p>Installed <strong id="installed"></strong> <a id="changelog" hidden target="_blank" rel="noopener noreferrer">Release notes ↗</a><br>Last checked <span id="checked"></span></p>
+<section><nav><h2>Release channel</h2><select id="channel" aria-label="Release channel"><option value="stable">Stable</option><option value="preview">Preview</option><option value="manual">Manual</option></select></nav>
+<p id="description"></p><p>Updates wait until the gallery is idle. You may need to sign in again after a restart.</p>
+<nav><button id="check">Check now</button><button id="install" class="primary" hidden>Install update</button></nav></section>
+<section id="release" hidden><h2 id="version"></h2><p id="notes"></p></section>
+<section><h2>History</h2><ul id="history"></ul></section>
+<footer id="restore" hidden><span>Restoring a version switches updates to Manual.</span><button id="rollback">Roll back</button></footer>
+</div></main>
+<script>
+const $=id=>document.getElementById(id)
+const descriptions={stable:'Install stable releases automatically.',preview:'Install stable releases and early previews automatically.',manual:'Check for releases and wait for you to choose Install.'}
+const date=t=>t?new Date(t*1000).toLocaleString():'Never'
+let busy=false, last, pendingUntil=0
+function request(endpoint,action){
+ return fetch('/auth/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-House':'1'},body:JSON.stringify({action})})
+}
+async function refresh(action){
+ if(busy)return
+ busy=true
+ try{
+  let r=await request('updates',action)
+  if(r.status===401||r.status===403){
+   $('details').hidden=true
+   const session=await request('resume')
+   if(!session.ok)throw Error()
+   const {user}=await session.json()
+   // A remembered device can restore a session. Never replay an admin action.
+   if(user)r=await request('updates')
+   if(!user||r.status===401||r.status===403){
+    $('message').textContent=user
+     ?'Signed in as '+user+'. Only app administrators can manage updates.'
+     :'Sign in with an administrator account to manage app updates.'
+    $('signin').textContent=user?'Switch account':'Sign in'
+    $('signin').onclick=()=>location.assign('/login?next=updates'+(user?'&switch=1':''))
+    $('signin').hidden=false
+    return
+   }
+   action=undefined
+  }
+  $('signin').hidden=true
+  if(!r.ok)throw Error()
+  const data=await r.json()
+  if(action)pendingUntil=Date.now()+6000
+  $('message').textContent=Date.now()<pendingUntil?'Request sent. Waiting for the updater…':''
+  $('details').hidden=false
+  if(JSON.stringify(data)===last)return
+  last=JSON.stringify(data)
+  $('phase').textContent=data.phase
+  $('installed').textContent=data.current.version
+  $('changelog').hidden=!data.current.version.startsWith('v')
+  $('changelog').href='https://github.com/@REPO@/releases/tag/'+encodeURIComponent(data.current.version)
+  $('checked').textContent=date(data.checked)
+  $('channel').value=data.channel
+  $('description').textContent=descriptions[data.channel]
+  $('release').hidden=$('install').hidden=!data.available
+  $('version').textContent=data.available?.version||''
+  $('notes').textContent=data.available?.notes||''
+  $('restore').hidden=!data.previous
+  $('rollback').textContent='Roll back to '+(data.previous?.version||'')
+  $('history').replaceChildren(...data.history.map(entry=>{
+   const row=document.createElement('li'), t=document.createElement('time')
+   t.textContent=date(entry.time)
+   row.append(t,document.createTextNode(entry.message))
+   return row
+  }))
+ }catch{$('message').textContent='@TITLE@ temporarily unavailable. Retrying…'}
+ finally{busy=false}
+}
+$('channel').onchange=e=>{
+ const value=e.target.value
+ if(confirm('Switch to '+value+'? '+descriptions[value]))refresh(value)
+ else e.target.value=JSON.parse(last).channel
+}
+$('check').onclick=()=>refresh('check')
+$('install').onclick=()=>{if(confirm('Install the latest compatible release and restart the app?'))refresh('install')}
+$('rollback').onclick=()=>{if(confirm('Restore the previous version and pause automatic updates?'))refresh('rollback')}
+refresh()
+setInterval(()=>{if(!document.hidden&&$('signin').hidden)refresh()},5000)
+</script></body></html>

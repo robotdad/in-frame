@@ -1,0 +1,172 @@
+"""Household playback and read-only companion routes."""
+import json, os, re, secrets, threading, time
+from pathlib import Path
+from functools import lru_cache
+from urllib.parse import unquote_plus
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
+from library_data import DATA, read, titles
+from filmography import Directory
+from subtitles import recent
+
+HERE=Path(__file__).resolve().parent
+BASE=os.environ.get('INFRAME_JELLYFIN','http://127.0.0.1:8096').rstrip('/')
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args): return None
+
+def sessions(rows, user, sources, household=False,describe=None):
+    active=[]
+    for row in rows:
+        item=row.get('NowPlayingItem') or {}
+        play=row.get('PlayState') or {}
+        if not row.get('UserId') or not row.get('Id') or not item.get('Id'): continue
+        if not household and row['UserId']!=user: continue
+        source=play.get('MediaSourceId')
+        key=sources.get((item['Id'],source))
+        ticks=play.get('PositionTicks')
+        extra={}
+        if not key or ticks is None:
+            if describe is None:continue
+            key=None
+            extra=describe(item)
+        active.append(dict(id=row['Id'],device=row.get('DeviceName') or row.get('Client') or 'TV',
+            key=key,time=max(0,ticks/10_000_000) if ticks is not None else None,
+            paused=bool(play.get('IsPaused')),**extra))
+    return active
+
+class Library:
+    def __init__(self,auth):
+        self.auth=auth
+        self.movies=[]
+        self.sources={}
+        self.lock=threading.Lock()
+        self.screen_ids={}
+        self.active={}
+        self.dialogue={}
+        self.metadata=lru_cache(maxsize=12)(self.subtitle_metadata)
+        self.until=0
+        self.keys=set()
+        self.directory=Directory()
+        for k in titles():
+            cat=read(DATA/f'{k}-catalog.json')
+            movie=read(DATA/k/'movie.json')
+            if movie['key']!=k or len(cat['sources'])!=1 or not movie['picks']:
+                raise ValueError('Invalid index for '+k)
+            self.keys.add(k)
+            self.directory.attach(cat,movie)
+            self.movies.append(movie)
+            self.sources[cat['id'],cat['sources'][0]['Id']]=k
+
+    def item(self,ident):
+        if not self.auth or not re.fullmatch('[a-fA-F0-9]{32}',ident):return {}
+        req=Request(BASE+'/Items/'+ident+'?UserId='+self.auth['user'],
+                    headers={'X-Emby-Token':self.auth['token']})
+        try:
+            with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=3) as response:
+                data=json.load(response)
+            if data.get('Id')==ident:return data
+        except (ValueError,OSError):pass
+        return {}
+
+    def playing_cast(self,token):
+        with self.lock:
+            item=self.active.get(token)
+        if item is None:return None
+        return self.directory.playing_cast(item,self.item)
+
+    def subtitle_metadata(self,item):
+        data=self.item(item)
+        if not data:raise ValueError('No metadata')
+        return data
+
+    def fetch_vtt(self,path):
+        req=Request(BASE+path,headers={'X-Emby-Token':self.auth['token']})
+        with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=9) as response:
+            return response.read(2_000_000).decode('utf-8-sig')
+
+    def captions(self,screen):
+        self.status()
+        with self.lock:
+            target=self.dialogue.get(screen)
+        if not target:return dict(state='ended')
+        try:
+            result=recent(*target,self.metadata,self.fetch_vtt)
+        except (OSError,ValueError,KeyError):
+            return dict(state='unavailable')
+        with self.lock:
+            now=self.dialogue.get(screen)
+        if not now or now[:2]!=target[:2]:return dict(state='ended')
+        return result
+
+    def status(self):
+        if not self.auth: return dict(state='offline',players=[])
+        with self.lock:
+            if time.monotonic()>=self.until:
+                req=Request(BASE+'/Sessions',headers={'X-Emby-Token':self.auth['token']})
+                active={}
+                def describe(item):
+                    info=self.directory.playing(item)
+                    active[info['program']]={k:item[k] for k in ('Id','SeriesId','Type','People') if k in item}
+                    return info
+                try:
+                    with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=4) as response:
+                        rows=json.load(response)
+                        players=sessions(rows,self.auth['user'],self.sources,
+                                         self.auth.get('household',False),describe)
+                    by_id={r['Id']:r for r in rows if r.get('Id')}
+                    dialogue={}
+                    # Only expose per-process opaque screen handles to the phone.
+                    for player in players:
+                        row=by_id[player['id']]
+                        play=row.get('PlayState') or {}
+                        player['id']=self.screen_ids.setdefault(player['id'],secrets.token_urlsafe(12))
+                        dialogue[player['id']]=(row['NowPlayingItem']['Id'],play.get('MediaSourceId'),
+                                                player['time'],play.get('SubtitleStreamIndex'))
+                    self.dialogue=dialogue
+                    self.last=dict(state='ready',players=players)
+                    self.active=active
+                except (ValueError,OSError,KeyError):
+                    self.active={}
+                    self.dialogue={}
+                    self.last=dict(state='unreachable',players=[])
+                self.until=time.monotonic()+.8
+            return self.last
+
+def resource(lib,name,settings=None):
+    mime='application/json'
+    cache='no-store'
+    if name=='':
+        body=(HERE/'index.html').read_bytes()
+        mime='text/html; charset=utf-8'
+    elif name=='movies':
+        body=json.dumps([{k:f[k] for k in ('key','title','year','duration','last','picks')}
+                         for f in lib.movies]).encode()
+    elif name.startswith('timeline/') and name[9:] in lib.keys:
+        film=next(f for f in lib.movies if f['key']==name[9:])
+        body=json.dumps(dict(people=film['people'],hits=film['hits'])).encode()
+    elif name=='status':
+        body=json.dumps(lib.status()).encode()
+    elif re.fullmatch(r'dialogue/[A-Za-z0-9_-]{16}',name):
+        body=json.dumps(lib.captions(name.split('/')[1])).encode()
+    elif name=='settings':
+        body=json.dumps(dict(lib.directory.settings,**(settings or {}))).encode()
+    elif name.startswith('search?q='):
+        body=json.dumps(lib.directory.search(unquote_plus(name[9:409]))).encode()
+    elif re.fullmatch(r'(person|cast|playing)/[a-f0-9]{20}',name):
+        route,token=name.split('/')
+        result={'person':lib.directory.person,'cast':lib.directory.cast,'playing':lib.playing_cast}[route](token)
+        if result is None:
+            return None
+        body=json.dumps(result).encode()
+    elif name in lib.directory.images:
+        body=lib.directory.images[name].read_bytes()
+        mime='image/jpeg'
+        cache='private, max-age=600'
+    elif (re.fullmatch(r'[a-z0-9_-]+/(frames/\d{1,6}|face\d{1,4})\.jpg',name)
+          and name.split('/')[0] in lib.keys and (DATA/name).is_file()):
+        body=(DATA/name).read_bytes()
+        mime='image/jpeg'
+        cache='private, max-age=600'
+    else:
+        return None
+    return body,mime,cache

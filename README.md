@@ -1,0 +1,57 @@
+# In Frame
+
+A quiet phone companion for Jellyfin. Find out who plays a character, see what else they're in, or catch a line you missed without touching the TV.
+
+Open the app while something is playing. Choose a screen if several are active. **What did they say?** shows the previous 30 seconds of timed text subtitles. **Browse** searches actors, movies and series, even when nothing is playing. A title with a reviewed scene timeline also has a silent, scrubbable preview.
+
+## What you get
+
+- **With Jellyfin alone** you can follow playback, see available credits, and read recent subtitles. Episode credits and additional series regulars appear separately. Some titles have incomplete metadata. Subtitle selection favors the active text track, then a full English or default text track. Image-only tracks and speech transcription aren't supported.
+- **With a local index** you can search the library and explore filmographies. Guest appearances roll up to the series. The metadata pass never opens a video.
+- **With optional imports** profiles can include short, attributed Wikipedia excerpts, other film and television roles, and reviewed portraits from the films themselves. Photos spanning more than ten release years appear together. Seerr links can be changed or disabled per browser. Requests happen in Seerr.
+- **With reviewed scene data** the current cast reflects recent face matches for that exact media source. Just seen covers the preceding 30 seconds. Appearance times are estimates. Unprocessed titles and other cuts keep their regular cast list.
+
+In Frame sends no playback commands. The app works without models or a GPU. The optional offline worker is experimental and requires human review.
+
+## Run on your computer
+
+Use Python 3.12 and a Jellyfin account with access to the titles and sessions you want to follow. This example uses a private directory outside the checkout. Run commands from the repository root.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install uvicorn==0.54.0
+mkdir -p "$HOME/.in-frame/data"
+```
+
+Create `~/.in-frame/observer.json` with owner-only read access. Supply your server's address, an authorized Jellyfin access token and the corresponding user ID in compact form.
+
+```json
+{
+  "jellyfin": "http://127.0.0.1:8096",
+  "user": "YOUR_32_CHARACTER_USER_ID",
+  "token": "YOUR_SERVER_SIDE_TOKEN",
+  "household": false
+}
+```
+
+```sh
+python credits.py scan
+python hosted.py --local
+```
+
+Open [the local app](http://127.0.0.1:8764/). Run the scan again and restart the app to refresh the catalog. Override the defaults with `INFRAME_CONFIG` and `INFRAME_DATA`. On Windows use `.venv\Scripts\python.exe` and the same directory under your user profile.
+
+Local mode binds to loopback and has no login. For phones, use [the authenticated installation](deploy/README.md). Keep this on your private network. Every allowed member shares the observer's library view. Setting `household` to true exposes all sessions the observer can see, including device names, positions and recent dialogue, to all allowed members. Only enable it for a trusted household.
+
+## Optional data
+
+The data directory can contain `settings.json` with `{"libraryName":"Our library","seerrUrl":""}`. A blank URL starts with Seerr links off. A browser's address override never directs server-side authentication. See [data and offline processing](DATA.md) for the scene format, role photos, external imports and privacy boundaries.
+
+## Development
+
+Run `python -m unittest discover` for offline tests. Use a separate test data directory. The UI is plain HTML, CSS and JavaScript. The server uses Python's standard library and Uvicorn. House Apps provides LAN login and signed source updates on supported hosts. The app has no Docker access.
+
+## License and attribution
+
+[MIT](LICENSE). The House Apps integration is adapted from [Peanut Gallery](https://github.com/robotdad/peanut-gallery/tree/485bf8cbc783f5546417b5526126df01e97ee762/deploy/house_apps). The license covers the code. Supply your own media, metadata and models under their respective terms. No media, profiles, face embeddings, credentials or model weights are bundled. Wikipedia excerpts link to the source revision and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This independent project is unaffiliated with Jellyfin, Seerr or Wikimedia.
