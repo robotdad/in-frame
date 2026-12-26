@@ -1,5 +1,5 @@
 """Household playback and companion routes."""
-import json, os, re, secrets, threading, time
+import json, os, re, secrets, sqlite3, threading, time
 from pathlib import Path
 from functools import lru_cache
 from urllib.parse import unquote_plus
@@ -8,7 +8,7 @@ from library_data import DATA, read, titles
 from filmography import Directory
 from subtitles import recent
 from reviews import ReviewStore
-from scenes import Scenes
+from scenes import Scenes, Scheduler
 
 HERE=Path(__file__).resolve().parent
 BASE=os.environ.get('INFRAME_JELLYFIN','http://127.0.0.1:8096').rstrip('/')
@@ -57,6 +57,7 @@ class Library:
         self.credit_version=self.index_version()
         self.directory=Directory()
         self.scenes=Scenes(self.reviews,self.directory)
+        self.scheduler=Scheduler(self.reviews)
         for k in titles():
             cat=read(DATA/f'{k}-catalog.json')
             movie=read(DATA/k/'movie.json')
@@ -166,6 +167,32 @@ class Library:
         if not now or now[:2]!=target[:2]:return dict(state='ended')
         return result
 
+    def watch(self):
+        next_added=0
+        running=False
+        while True:
+            try:
+                self.refresh_credits()
+                queue=self.scheduler
+                queue.configure(self.directory)
+                if queue.digest:
+                    if not running:queue.reset_live()
+                    running=True
+                    queue.reconcile(k for k,s in self.sources)
+                    if self.status()['state']=='unreachable':queue.reset_live()
+                    if time.monotonic()>=next_added:
+                        req=Request(BASE+'/Items?Recursive=true&IncludeItemTypes=Movie,Episode'
+                            '&SortBy=DateCreated&SortOrder=Descending&EnableImages=false'
+                            '&EnableUserData=false&Limit=150&UserId='+self.auth['user'],
+                            headers={'X-Emby-Token':self.auth['token']})
+                        with build_opener(ProxyHandler({}),NoRedirect()).open(req,timeout=6) as response:
+                            queue.arrivals(json.load(response)['Items'])
+                        next_added=time.monotonic()+180
+                else:running=False
+            except Exception as exc:
+                print('Queue watcher retry',type(exc).__name__,flush=True)
+            time.sleep(12)
+
     def status(self):
         if not self.auth: return dict(state='offline',players=[])
         with self.lock:
@@ -183,6 +210,8 @@ class Library:
                                          self.auth.get('household',False),describe)
                     by_id={r['Id']:r for r in rows if r.get('Id')}
                     self.scenes.update(players,by_id)
+                    try:self.scheduler.observe(players,by_id)
+                    except Exception as exc:print('Scheduler unavailable',type(exc).__name__,flush=True)
                     dialogue={}
                     # Only expose per-process opaque screen handles to the phone.
                     for player in players:
@@ -246,9 +275,15 @@ def resource(lib,name,settings=None):
                     ident=directory.title_ids[token]
                     result.update(lib.description(ident))
             else:
-                result=directory.person(token,stills)
+                scheduler=getattr(lib,'scheduler',None)
+                extras=scheduler.profiles if scheduler else {}
+                result=directory.person(token,stills,extras)
                 if result:
                     pid=directory.person_ids[token]
+                    saved=directory.profiles.get(pid) or {}
+                    if scheduler and not (saved.get('name')==result['name'] and saved.get('credits')):
+                        try:result['pending']=scheduler.request_profile(pid)
+                        except (OSError,sqlite3.Error):pass
                     result['bio']=lib.description(pid)['overview']
                     if not result['bio'] and directory.fallback.get(pid,{}).get('bio'):
                         result['bio']=directory.fallback[pid]['bio'][:520]

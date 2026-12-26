@@ -58,6 +58,10 @@ Local mode binds to loopback and has no login. For phones, use [the private netw
 
 The data directory can contain `settings.json` with `{"libraryName":"Our library","seerrUrl":""}`. A blank URL starts with Seerr links off. A browser's address override never directs server-side authentication. See [data and offline processing](DATA.md) for the scene format, role photos, external imports and privacy boundaries.
 
+## Deployment and workers
+
+See the [agent guide](AGENTS.md) for adapting the architecture to your own installation. The optional [persistent queue and worker client](WORKERS.md) prioritize live playback and new imports. On larger screens the app shows playback beside the cast and uses wider grids for browsing and review.
+
 ## Development
 
 Run `python -m unittest discover` for offline tests. Use a separate test data directory. The UI is plain HTML, CSS and JavaScript. The server uses Python's standard library and Uvicorn. House Apps provides LAN login and signed source updates on supported hosts. The app has no Docker access.

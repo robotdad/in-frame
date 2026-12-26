@@ -1,7 +1,7 @@
-# In Frame v0.1.0-preview.6
+# In Frame v0.1.0-preview.7
 
-Browse fills the phone screen. Open a film or series for a synopsis, genres, running time when available, and a cast list in the order supplied by the library. Series regulars come before episode guests.
+Follow TV now shows Waiting, Processing or Ready for scene matches. The cast stays available while the scan runs. Larger screens use side-by-side playback and cast, wider Browse and Review grids, and roomier photo selection.
 
-Browse and Review share actor portraits, short biographies and dated appearances. In Review, choose someone to open their profile without losing your place. Only **Confirm** saves the choice. Automatic examples are labeled in the photo timeline.
+An optional persistent queue on the app host prioritizes active screens and new library arrivals. Workers can claim compatible jobs, renew leases and return results through a trusted importer. Opening an actor can request missing film and TV credits from a configured metadata worker.
 
-Review loads nearby images in small batches and retries temporary failures. Optional gallery entries and supplemental cast images come from your private data. The release contains no media, credentials or library records.
+The new agent and worker guides explain deployment choices and hardware tradeoffs. Existing installations continue to work without a queue. Worker provisioning, credentials, metadata and media remain separate from the signed app update.

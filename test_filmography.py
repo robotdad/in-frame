@@ -22,6 +22,11 @@ class CreditsTests(unittest.TestCase):
             self.assertEqual([r['year'] for r in actor['dated']],[2015])
             self.assertEqual(actor['photo'],'cast-photo/'+handle('lead'))
             self.assertEqual(directory.person(handle('lead'))['dated'],[])
+            extra={'lead':dict(name='Zoe',credits=[dict(title='Elsewhere',kind='movie',
+                   role='Lead',year=1998,tmdb='31')])}
+            self.assertEqual(directory.person(handle('lead'),extras=extra)['more'][0]['title'],'Elsewhere')
+            extra['lead']['name']='Another Person'
+            self.assertFalse(directory.person(handle('lead'),extras=extra)['more'])
 
     def test_optional(self):
         with tempfile.TemporaryDirectory() as tmp:

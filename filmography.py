@@ -172,11 +172,14 @@ class Directory:
                              photo=photo or 'cast-photo/'+handle(pid),method=method))
         return dict(**self.films[ident],people=rows)
 
-    def person(self,token,stills=None):
+    def person(self,token,stills=None,extras=None):
         pid=self.person_ids.get(token)
         if not pid:return None
         info=self.profiles.get(pid,{})
         if info.get('name')!=self.names[pid]:info={}
+        supplemental=(extras or {}).get(pid,{})
+        if not info.get('credits') and supplemental.get('name')==self.names[pid]:
+            info=dict(info,credits=supplemental.get('credits',[]))
         roles=self.roles[pid]
         local={}
         more=[]

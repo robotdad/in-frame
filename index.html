@@ -201,6 +201,31 @@ img[data-thumb]{background:#292a2f}
 .entry .noPhoto,.bio .noPhoto{display:grid;place-items:center;border-radius:10px;width:48px;height:48px;background:#302a21;color:var(--gold);flex:none}
 .entry img{flex:none}
 .era small{display:block;margin-top:4px}
+#scanState{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;margin:12px 0 4px;font-size:13px;border-radius:18px;background:#28292f;color:#cccdd4}
+#scanState[data-state="Processing"]{background:#302a21;color:var(--gold)}
+#scanState[data-state="Ready"]{background:#192e26;color:#9ceabf}
+@media(min-width:850px){
+ main,#sheet.browsing{width:min(94vw,1180px);max-width:1180px;padding-inline:clamp(28px,4vw,58px)}
+ header{margin-bottom:24px;border-bottom:1px solid var(--line)}
+ #screen{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(28px,4vw,60px);align-items:start}
+ #watch{position:sticky;top:24px;max-height:calc(100dvh - 48px);overflow:auto}
+ #castPane>.section{margin-top:0}
+ #watch,#castPane,#content>*{min-width:0}
+ #sheet.browsing>.line{padding-block:20px 18px;border-bottom:1px solid var(--line);margin-bottom:20px}
+ #results,#pending,#groups,#content>section:only-of-type .credits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px;align-items:start}
+ .credits>details{grid-column:1/-1}
+ #results>h2,#pending>p,#groups>p{grid-column:1/-1}
+ .pendingGroup{scroll-margin-top:100px}
+ #content:has(>section){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 42px}
+ #content:has(>section)>:not(section){grid-column:1/-1}
+ #content:has(>section)>section:only-of-type{grid-column:1/-1}
+ #content>.intro,.synopsis{max-width:78ch;line-height:1.6}
+ #content>.eras .era{flex-basis:140px}
+ .photoPicker{width:min(94vw,1040px);max-height:92dvh}
+ .photoChoices{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:22px 16px}
+ .photoChoices button{max-width:180px}
+ .wait{padding-top:14vh}.wait p{max-width:430px}
+}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 28 28"><path d="M2 9V5Q2 2 5 2H9 M19 2H23Q26 2 26 5V9 M26 19V23Q26 26 23 26H19 M9 26H5Q2 26 2 23V19"/><circle cx="14" cy="11" r="3.6"/><path d="M7.5 21Q14 13 20.5 21"/></svg>In Frame</div>
@@ -209,6 +234,7 @@ img[data-thumb]{background:#292a2f}
 <button class="link" id="mode">Follow TV</button></div></header>
 <div id="wait" class="wait" hidden></div>
 <div id="screen" hidden>
+<div id="watch">
 <div class="hero" id="hero"><img id="frame" alt="Sample from the movie"><div class="bar"><span class="tag" id="badge">Preview</span><button class="row" id="jump">Next scene</button></div></div>
 <div id="liveState" hidden></div>
 <button class="movie" id="movie"></button>
@@ -222,11 +248,13 @@ img[data-thumb]{background:#292a2f}
 <input type="range" min="0" value="0" id="seek" aria-label="Preview position">
 <span class="time" id="duration"></span>
 </div>
-<div id="liveMatches" hidden></div>
+<div id="scanState" role="status" hidden></div>
+<div id="liveMatches" hidden></div></div>
+<div id="castPane">
 <div class="bar section"><h2 id="castHeading">In this scene</h2><span id="count"></span></div>
 <div id="now"></div>
 <div id="past"><div class="bar section"><h2>Just seen</h2><span>Last 30 seconds</span></div>
-<div id="recent"></div></div>
+<div id="recent"></div></div></div>
 </div>
 </main>
 <dialog id="sheet" aria-labelledby="sheetTitle"><div class="line"><button id="back" hidden>‹ Back</button><h2 id="sheetTitle"></h2><button class="close" aria-label="Close" id="close"></button></div><div id="content"></div></dialog>
@@ -425,9 +453,29 @@ async function detail(p,back){
   if(request!==generation||!$('sheet').open)return;
   const local=data.local.filter(r=>r.item!==p.current);
   show('Cast details',profile(data,p)+credits(heading,local)+credits('Beyond the library',data.more,true)+
-   (!local.length&&!data.more.length?'<p>No other linked credits.</p>':''),back);
+   (data.pending?'<p id="checking" role="status">Checking for more credits…</p>':
+    !local.length&&!data.more.length?'<p>No other linked credits.</p>':''),back);
   filters('local',local);filters('away',data.more);
+  if(data.pending)refreshCredits(p,heading,generation);
  }catch{if(request===generation&&$('sheet').open)fallback()}
+}
+async function refreshCredits(p,heading,token){
+ const target=$('checking');
+ for(let n=0;n<18;n++){
+  await new Promise(resolve=>setTimeout(resolve,7000));
+  if(token!==generation||!$('sheet').open||!target.isConnected)return;
+  if(document.hidden)continue;
+  try{
+   const next=await json('person/'+p.profile);
+   if(next.pending||token!==generation||!target.isConnected)continue;
+   const local=next.local.filter(r=>r.item!==p.current);
+   $('local')?.remove();
+   target.outerHTML=credits(heading,local)+credits('Beyond the library',next.more,true);
+   filters('local',local);filters('away',next.more);
+   return;
+  }catch{}
+ }
+ if(target.isConnected)target.remove();
 }
 function person(id){
  detail({...m.people[id],photo:face(id),title:m.title+' · '+m.year});
@@ -927,6 +975,11 @@ async function poll(){
   else render(p.time);
   if(request!==epoch)return;
   $('badge').textContent=p.paused?'Paused':'Following TV';
+  $('scanState').hidden=!p.scan;
+  if(p.scan&&$('scanState').dataset.state!==p.scan){
+   $('scanState').dataset.state=p.scan;
+   $('scanState').textContent='Scene matches · '+p.scan;
+  }
   const duration=f?.duration||p.duration;
   $('device').textContent=p.device+(time==null?'':'  ·  '+stamp(time)+(duration?' / '+stamp(duration):''));
   $('device').disabled=players.length<2;
@@ -937,6 +990,7 @@ async function poll(){
 $('device').onclick=selectTV;
 let saved;
 function setMode(on,film=null){
+ $('scanState').hidden=true;
  epoch++;loading++;live=on;selected='';run(false);
  $('mode').innerHTML=icon('tv')+(live?'Browse':'Follow TV');
  $('said').hidden=!live;

@@ -25,7 +25,7 @@ class App:
     def serve(self,scope,body=b''):
         from core import resource
         name=scope['path'][1:]
-        post=scope['method']=='POST' and name=='reviews'
+        post=scope['method']=='POST' and name in ('reviews','worker')
         if scope['method']!='GET' and not post:return 405,None
         if name=='_house/health' and not self.local:
             import json
@@ -43,6 +43,19 @@ class App:
                 settings=dict(hosted=True,owner=self.members[users[0]].get('owner') is True)
             else:return 401,None
         if post:
+            if name=='worker':
+                import json
+                queue=self.lib.scheduler
+                keys=headers(b'x-inframe-worker')
+                if (headers(b'origin') or len(keys)!=1 or not queue.authorized(keys[0])
+                        or headers(b'content-type')!=['application/json']):return 403,None
+                if len(body)>1024:return 413,None
+                try:
+                    data=json.loads(body)
+                    if not isinstance(data,dict):return 400,None
+                    result=queue.work(data)
+                except (ValueError,TypeError,RecursionError):return 400,None
+                return 200,(json.dumps(result).encode(),'application/json','no-store')
             if not self.local and not (settings['owner'] or settings.get('lan')):return 403,None
             if (headers(b'origin')!=[self.origin] or headers(b'x-inframe')!=['1'] or
                     headers(b'content-type')!=['application/json']):return 403,None
@@ -58,7 +71,7 @@ class App:
         self.active+=int(counted)
         try:
             payload=b''
-            if scope['method']=='POST' and scope['path']=='/reviews':
+            if scope['method']=='POST' and scope['path'] in ('/reviews','/worker'):
                 while len(payload)<=1024:
                     event=await receive()
                     if event['type']=='http.disconnect':return
@@ -81,6 +94,8 @@ def main():
     auth=load()
     config=dict(origin='http://127.0.0.1:8764',members={}) if local else read(Path('/etc/app.json'))
     app=App(config,auth,local)
+    import threading
+    threading.Thread(target=app.lib.watch,daemon=True,name='library-watcher').start()
     opts=dict(access_log=False,proxy_headers=False,lifespan='off',ws='none',limit_concurrency=48)
     if local:
         uvicorn.run(app,host='127.0.0.1',port=8764,**opts)
