@@ -1,9 +1,7 @@
-# In Frame v0.1.0-preview.3
+# In Frame v0.1.0-preview.4
 
-**Browse** opens search and remembers the last six results you opened in this tab. Clear the list or reload to forget them. The original scene previews are gone from Browse.
+**Review cast** keeps the thumbnail overview. Open an episode or movie and scroll through every pending match. Tap a match to expand its cast picker, or jump straight to one from the overview.
 
-**Review cast** shows pending scene thumbnails under each title. Tap a thumbnail to jump directly to that group. Close or Back returns to the same filtered list and scroll position. Character names appear before actor names when available.
+Confirm or leave a match unnamed in place. The other groups stay available in their original order. Later keeps the match pending. Close or Back restores the filtered title list and scroll position.
 
-**Animation** uses manual character and voice credits without actor-photo suggestions. No audio is analyzed. The optional [review feed fields](DATA.md#cast-review-feed) enable character names and animation handling. Existing feeds still work.
-
-The signed preview uses the same runtime file list and mounts as preview.2. Hosts upgrading from preview.1 should first review the [deployment changes](https://github.com/robotdad/in-frame/blob/v0.1.0-preview.2/deploy/README.md). No library data, images or credentials are bundled.
+Only the phone interface changes in the signed bundle. Existing decisions and cast data are compatible. This release makes no automatic character assignments.

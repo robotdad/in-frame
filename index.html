@@ -113,7 +113,20 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 .pendingTitle{padding-bottom:9px}
 .recentHeading{display:flex;align-items:center;justify-content:space-between;margin:18px 0 4px}
 .recentHeading h3{margin:0}.recentHeading button{color:var(--gold);min-height:40px}
-#roleDetail{font-size:15px;line-height:1.35;margin:-7px 0 14px;color:var(--gold)}
+.roleDetail{font-size:15px;line-height:1.35;margin:-7px 0 14px;color:var(--gold)}
+.pendingGroup{border-top:1px solid #393a40;scroll-margin-top:68px}
+.groupToggle{width:100%;display:block;text-align:left;padding:16px 0;scroll-margin-top:68px}
+.groupLine{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.groupLine b{font-size:15px}
+.groupLine small{color:var(--muted);font-size:13px}
+.prompt{font-size:14px;color:var(--gold);overflow-wrap:anywhere}
+.prompt svg{flex:none;width:17px;height:17px}
+.groupToggle[aria-expanded=true] .prompt{display:none}
+.groupToggle[aria-expanded=true]{padding-bottom:0}
+.editor{padding-bottom:18px}
+.editor select{max-width:100%;text-overflow:ellipsis}
+.pendingGroup .reviewGrid.pair{max-width:270px;margin:12px auto}
+.reviewStatus:empty{display:none}
 .admin{display:block;padding-top:18px;color:var(--gold);font-size:14px}
 #screen.listing #hero{display:none}
 #screen:not(.listing) #liveMatches{display:none}
@@ -150,9 +163,9 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 #credit{font-size:16px;margin:6px 0 12px}
 .reviewActions{gap:8px;display:grid;grid-template-columns:1fr 1fr}
 .reviewActions button,#moreReviews{min-height:46px;padding:5px 9px;font-size:14px}
-#approve{grid-column:span 2;background:var(--gold);color:#171717;font-size:16px}
+.approve{grid-column:span 2;background:var(--gold);color:#171717;font-size:16px}
 .reviewActions button:disabled{opacity:.45}
-#reviewStatus{color:#b2e5c7;margin:8px 0 0;text-align:center;font-size:13px}
+.reviewStatus{color:#b2e5c7;margin:14px 0;text-align:center;font-size:14px}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 28 28"><path d="M2 9V5Q2 2 5 2H9 M19 2H23Q26 2 26 5V9 M26 19V23Q26 26 23 26H19 M9 26H5Q2 26 2 23V19"/><circle cx="14" cy="11" r="3.6"/><path d="M7.5 21Q14 13 20.5 21"/></svg>In Frame</div>
@@ -388,64 +401,89 @@ async function reviewTitle(row,back,selected){
  if(!active())return;
  const credit=p=>p.role?p.role+' — '+p.name:p.name;
  const cards=data.cards,cast=data.cast.sort((a,b)=>credit(a).localeCompare(credit(b)));
- const start=cards.findIndex(c=>c.id===selected);
- if(start>0)cards.unshift(...cards.splice(start,1));
- let deferred=0;
- const figure=(src,label)=>'<figure>'+(picture(src)||'<span class="missing">No photo</span>')+'<figcaption>'+esc(label)+'</figcaption></figure>';
- const heading='<h3>'+esc(data.title)+'</h3>';
- function renderCard(status=''){
-  const c=cards[0];
-  $('sheet').scrollTop=0;
-  if(!c){
-   $('content').innerHTML=heading+'<p role="status">'+esc(status)+' '+(deferred?deferred+' left for later.':'All caught up.')+'</p><button id="moreReviews" class="pill">Done</button>';
-   $('moreReviews').onclick=back;
-   return;
+ const remaining=new Set(cards.map(c=>c.id));
+ const figure=(src,label)=>'<figure>'+(src?'<img loading="lazy" src="'+esc(src)+'" alt="">':'<span class="missing">No photo</span>')+'<figcaption>'+esc(label)+'</figcaption></figure>';
+ $('content').innerHTML='<h3>'+esc(data.title)+'</h3><p class="reviewMeta" id="remaining"></p>'+
+  '<div id="groups"></div><button id="moreReviews" class="pill">Back to titles</button>';
+ $('moreReviews').onclick=back;
+ const updateCount=()=>{
+  $('remaining').textContent=[data.detail,data.animation?'Animation':'',remaining.size?remaining.size+' pending':'All caught up.'].filter(Boolean).join(' · ');
+ };
+ updateCount();
+ const byId=new Map(cast.map(p=>[p.id,p]));
+ let target;
+ for(const [i,c] of cards.entries()){
+  const pair=c.pics.slice(2),suggested=byId.get(c.person);
+  const group=document.createElement('section');
+  group.className='pendingGroup';
+  const caption=data.animation?'Choose a character':suggested?'Suggested · '+credit(suggested):'Choose a cast member';
+  group.innerHTML='<button type="button" class="groupToggle" aria-expanded="false" aria-controls="editor'+i+'">'+
+   '<span class="groupLine"><b>Match '+(i+1)+'</b><small>'+c.count+(c.count===1?' sighting':' sightings')+'</small></span>'+
+   '<span class="reviewGrid'+(data.animation?' pair':'')+'">'+c.pics.slice(0,2).map(p=>figure(p.src,stamp(p.time))).join('')+
+   (data.animation?'':'<span class="portrait">'+figure(suggested?.photo,'Cast photo')+'</span>')+'</span>'+
+   '<span class="groupLine prompt"><span>'+esc(caption)+'</span>'+icon('right')+'</span></button>'+
+   '<div id="editor'+i+'" class="editor" hidden></div><p class="reviewStatus" role="status"></p>';
+  $('groups').appendChild(group);
+  const toggle=group.querySelector('.groupToggle'),editor=group.querySelector('.editor'),note=group.querySelector('.reviewStatus');
+  function expand(open){
+   if(open&&!editor.childElementCount)buildEditor();
+   toggle.setAttribute('aria-expanded',String(open));
+   editor.hidden=!open;
+   if(!open&&!data.animation)group.querySelector('.portrait').innerHTML=figure(suggested?.photo,'Cast photo');
+   if(open)editor.querySelector('select').onchange();
   }
-  const pair=c.pics.slice(2);
-  $('content').innerHTML=heading+'<p class="reviewMeta">'+esc([data.detail,c.count+' sightings',cards.length+' left'].filter(Boolean).join(' · '))+'</p>'+
-   '<div class="reviewGrid'+(data.animation?' pair':'')+'">'+c.pics.slice(0,2).map(p=>figure(p.src,stamp(p.time))).join('')+
-   (data.animation?'':'<div id="portrait"></div>')+'</div>'+
-   (pair.length?'<details><summary>Two faces at '+stamp(pair[0].time)+'</summary><div class="reviewGrid pair">'+
-    pair.map((p,i)=>figure(p.src,'Face '+(i+1))).join('')+'</div></details>':'')+
-   '<p class="reviewReason">'+esc(c.reasons.filter(r=>!pair.length||r!=='multiple faces in one frame').join(' · '))+'</p>'+
-   '<label for="credit">'+(data.animation?'Character and voice actor':c.person?'Suggested cast member':'Character and actor')+'</label>'+
-   '<select class="field" id="credit"><option value="">Choose a cast member</option>'+
-   cast.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===c.person?'selected':'')+'>'+esc(credit(p))+'</option>').join('')+'</select>'+
-   '<p id="roleDetail"></p>'+
-   '<div class="reviewActions"><button class="pill" id="approve">Confirm</button><button class="pill" id="unnamed">Leave unnamed</button>'+
-   '<button class="pill" id="later">Later</button></div><p id="reviewStatus" role="status">'+esc(status)+'</p>';
-  const select=$('credit'),confirm=$('approve'),note=$('reviewStatus');
-  select.onchange=()=>{
-   const person=cast.find(p=>p.id===select.value);
-   if(!data.animation)$('portrait').innerHTML=figure(person?.photo,'Cast photo');
-   $('roleDetail').textContent=person?credit(person):'';
-   confirm.disabled=!person||!c.pics.some(p=>p.src);
-   confirm.textContent=person?'Confirm '+person.name:'Confirm';
-  };
-  select.onchange();
-  $('later').onclick=()=>{deferred++;cards.shift();renderCard('Left for later.')};
-  async function save(person){
-   const controls=[select,confirm,$('unnamed'),$('later')];
-   controls.forEach(b=>b.disabled=true);
-   note.textContent='Saving…';
-   try{
-    const r=await fetch('reviews',{method:'POST',referrerPolicy:'same-origin',redirect:'error',
-     headers:{'Content-Type':'application/json','X-InFrame':'1'},
-     body:JSON.stringify({title:row.id,card:c.id,person})});
-    if(!active())return;
-    if(r.status!==409&&!r.ok)throw Error();
-    cards.shift();
-    renderCard(r.status===409?'Review changed. Nothing overwritten.':person==='skip'?'Saved as unnamed.':'Saved '+select.selectedOptions[0].textContent+'.');
-   }catch{
-    if(!active())return;
-    controls.forEach(b=>b.disabled=false);select.onchange();
-    note.textContent='Couldn’t verify the save. Retry or go back to refresh.';
+  toggle.onclick=()=>expand(editor.hidden);
+  if(c.id===selected||cards.length===1){expand(true);target=group}
+  function buildEditor(){
+   const reason=c.reasons.filter(r=>!pair.length||r!=='multiple faces in one frame').join(' · ');
+   editor.innerHTML=(pair.length?'<details><summary>Two faces at '+stamp(pair[0].time)+'</summary><div class="reviewGrid pair">'+
+    pair.map((p,j)=>figure(p.src,'Face '+(j+1))).join('')+'</div></details>':'')+
+    (reason?'<p class="reviewReason">'+esc(reason)+'</p>':'')+
+    '<label for="credit'+i+'">'+(data.animation?'Character and voice actor':'Character and actor')+'</label>'+
+    '<select class="field" id="credit'+i+'"><option value="">Choose a cast member</option>'+
+    cast.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===c.person?'selected':'')+'>'+esc(credit(p))+'</option>').join('')+'</select>'+
+    '<p class="roleDetail"></p><div class="reviewActions"><button class="pill approve">Confirm</button>'+
+    '<button class="pill unnamed">Leave unnamed</button><button class="pill later">Later</button></div>';
+   const select=editor.querySelector('select'),confirm=editor.querySelector('.approve');
+   select.onchange=()=>{
+    const person=byId.get(select.value);
+    if(!data.animation)group.querySelector('.portrait').innerHTML=figure(person?.photo,'Cast photo');
+    editor.querySelector('.roleDetail').textContent=person?credit(person):'';
+    confirm.disabled=!person||!c.pics.some(p=>p.src);
+    confirm.textContent=person?'Confirm '+person.name:'Confirm';
+   };
+   editor.querySelector('.later').onclick=()=>{
+    expand(false);
+    const next=group.nextElementSibling;
+    (next?.querySelector('.groupToggle')||$('moreReviews')).focus({preventScroll:true});
+    (next||group).scrollIntoView({block:'nearest'});
+   };
+   async function save(person){
+    const controls=[toggle,...editor.querySelectorAll('select,button')];
+    controls.forEach(b=>b.disabled=true);
+    note.textContent='Saving…';
+    try{
+     const r=await fetch('reviews',{method:'POST',referrerPolicy:'same-origin',redirect:'error',
+      headers:{'Content-Type':'application/json','X-InFrame':'1'},
+      body:JSON.stringify({title:row.id,card:c.id,person})});
+     if(!active())return;
+     if(r.status!==409&&!r.ok)throw Error();
+     remaining.delete(c.id);
+     updateCount();
+     note.textContent=r.status===409?'Review changed. Nothing overwritten.':person==='skip'?'Saved as unnamed.':'Saved '+credit(byId.get(person))+'.';
+     toggle.remove();editor.remove();
+     note.tabIndex=-1;note.focus({preventScroll:true});
+    }catch{
+     if(!active())return;
+     controls.forEach(b=>b.disabled=false);select.onchange();
+     note.textContent='Couldn’t verify the save. Retry or go back to refresh.';
+    }
    }
+   confirm.onclick=()=>save(select.value);
+   editor.querySelector('.unnamed').onclick=()=>save('skip');
   }
-  confirm.onclick=()=>save(select.value);
-  $('unnamed').onclick=()=>save('skip');
  }
- renderCard();
+ if(target&&cards.length>1)target.scrollIntoView({block:'start'});
 }
 let recentChoices=[];
 function search(value='',focus=true){

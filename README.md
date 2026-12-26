@@ -4,7 +4,7 @@ A quiet phone companion for Jellyfin. Find out who plays a character, see what e
 
 Open the app while something is playing. Choose a screen if several are active. **What did they say?** shows the previous 30 seconds of timed text subtitles. **Browse** searches actors, movies and series, even when nothing is playing. Recently opened searches stay in the current tab until cleared or reloaded.
 
-**Review cast** shows a strip of pending scene samples for each title. Tap one to open that group. The close button returns to your filtered list. The picker shows character names when supplied. Animated reviews use the character and voice credit, with no automatic actor-photo suggestion. The app does not identify voices from audio.
+**Review cast** shows a strip of pending scene samples for each title. Open the title to scroll all its pending matches or tap a thumbnail to jump directly to that group. Expand any match to see the picker and confirm it in place. The close button returns to your filtered list. The picker shows character names when supplied. Animated reviews use the character and voice credit, with no automatic actor-photo suggestion. The app does not identify voices from audio.
 
 ## What you get
 
