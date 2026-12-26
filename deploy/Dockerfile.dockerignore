@@ -3,6 +3,7 @@
 !settings.py
 !library_data.py
 !core.py
+!reviews.py
 !filmography.py
 !subtitles.py
 !index.html

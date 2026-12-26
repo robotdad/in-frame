@@ -21,10 +21,11 @@ class App:
         self.host=origin.netloc
         self.lib=Library(auth)
 
-    def serve(self,scope):
+    def serve(self,scope,body=b''):
         from core import resource
-        if scope['method']!='GET':return 405,None
         name=scope['path'][1:]
+        post=scope['method']=='POST' and name=='reviews'
+        if scope['method']!='GET' and not post:return 405,None
         if name=='_house/health' and not self.local:
             import json
             return 200,(json.dumps(dict(ready=True,active=self.active>0)).encode(),'application/json','no-store')
@@ -37,6 +38,12 @@ class App:
             users=headers(b'x-house-user')
             if len(users)!=1 or users[0] not in self.members:return 401,None
             settings=dict(hosted=True,owner=self.members[users[0]].get('owner') is True)
+        if post:
+            if not self.local and not settings['owner']:return 403,None
+            if (headers(b'origin')!=[self.origin] or headers(b'x-inframe')!=['1'] or
+                    headers(b'content-type')!=['application/json']):return 403,None
+            if len(body)>1024:return 413,None
+            return self.lib.reviews.submit(body),None
         if name=='search':name+='?'+scope['query_string'].decode('ascii','replace')
         result=resource(self.lib,name,settings)
         return (200,result) if result else (404,None)
@@ -46,7 +53,14 @@ class App:
         counted=scope['path']!='/_house/health'
         self.active+=int(counted)
         try:
-            status,response=await asyncio.to_thread(self.serve,scope)
+            payload=b''
+            if scope['method']=='POST' and scope['path']=='/reviews':
+                while len(payload)<=1024:
+                    event=await receive()
+                    if event['type']=='http.disconnect':return
+                    payload+=event['body'][:1025]
+                    if not event.get('more_body'):break
+            status,response=await asyncio.to_thread(self.serve,scope,payload)
             body,mime,cache=response or (b'','text/plain','no-store')
             headers=[(b'content-type',mime.encode()),(b'cache-control',cache.encode()),
                      (b'referrer-policy',b'no-referrer'),(b'x-content-type-options',b'nosniff'),

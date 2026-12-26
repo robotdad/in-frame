@@ -30,6 +30,23 @@ class HostedTests(unittest.TestCase):
         self.assertFalse(json.loads(self.get('settings',('b',))[1][0])['owner'])
         self.assertEqual(json.loads(self.get('_house/health')[1][0]),{'ready':True,'active':False})
 
+    def test_owner_reviews(self):
+        with patch.object(self.app.lib.reviews,'get',return_value=(b'[]','application/json','no-store')):
+            for path in ('reviews','reviews/photo/abc','reviews/abc'):
+                self.assertEqual(self.get(path,('b',))[0],404)
+                self.assertEqual(self.get(path,('a',))[0],200)
+        def post(user='a',origin=b'https://screen.test',size=2):
+            headers=[(b'host',b'screen.test'),(b'origin',origin),(b'x-house-user',user.encode()),
+                     (b'content-type',b'application/json'),(b'x-inframe',b'1')]
+            return self.app.serve(dict(path='/reviews',method='POST',headers=headers),b' '*size)[0]
+        with patch.object(self.app.lib.reviews,'submit',return_value=200) as save:
+            self.assertEqual(post('b'),403)
+            self.assertEqual(post(origin=b'null'),403)
+            self.assertEqual(post(size=1025),413)
+            save.assert_not_called()
+            self.assertEqual(post(),200)
+            save.assert_called_once()
+
     def test_visibility(self):
         row=dict(UserId='me',Id='one',NowPlayingItem=dict(Id='a'),PlayState=dict(MediaSourceId='b',PositionTicks=10000000))
         rows=[row,dict(row,UserId='other',Id='two')]

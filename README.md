@@ -10,6 +10,7 @@ Open the app while something is playing. Choose a screen if several are active. 
 - **With a local index** you can search the library and explore filmographies. Guest appearances roll up to the series. The metadata pass never opens a video.
 - **With optional imports** profiles can include short, attributed Wikipedia excerpts, other film and television roles, and reviewed portraits from the films themselves. Photos spanning more than ten release years appear together. Seerr links can be changed or disabled per browser. Requests happen in Seerr.
 - **With reviewed scene data** the current cast reflects recent face matches for that exact media source. Just seen covers the preceding 30 seconds. Appearance times are estimates. Unprocessed titles and other cuts keep their regular cast list.
+- **With an optional [review feed](DATA.md#cast-review-feed)** open **Browse → Review cast** or choose a movie or series from search. Compare scene samples with a cast photo, change the actor, confirm, leave the group unnamed or come back later. Hosted review is limited to owners. Decisions are shared and saved immediately. Applying them to a timeline is a separate offline step.
 
 In Frame sends no playback commands. The app works without models or a GPU. The optional offline worker is experimental and requires human review.
 

@@ -1,0 +1,126 @@
+"""Private, optional review feed. Only the local producer sees raw match records."""
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import threading
+
+from filmography import handle
+from library_data import read
+
+_lock=threading.Lock()
+
+@contextmanager
+def exclusive(folder):
+    """Serialize browser submissions, offline imports and producer refreshes."""
+    with _lock, (folder/'decisions.lock').open('a+b') as stream:
+        if os.name=='nt':
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(),msvcrt.LK_LOCK,1)
+        else:
+            import fcntl
+            fcntl.flock(stream,fcntl.LOCK_EX)
+        yield  # Closing the file releases the lock, including on exceptions.
+
+def decisions(folder):
+    path=folder/'decisions.json'
+    return read(path) if path.is_file() else {}
+
+def publish(path,value):
+    tmp=path.with_suffix('.json.part')
+    tmp.write_text(json.dumps(value,separators=(',',':')),encoding='utf8')
+    tmp.replace(path)
+
+class ReviewStore:
+    def __init__(self,root,destination=None):
+        self.root=root
+        self.destination=destination or root
+        self.feed=root/'queue-feed.json'
+        self.version=None
+        self.photos={}
+        self.titles={}
+        self.after_save=None
+
+    def refresh(self):
+        stat=self.feed.stat()
+        version=stat.st_mtime_ns,stat.st_size,stat.st_ino
+        if version==self.version:return
+        photos={}
+        titles={}
+        def photo(path):
+            if not re.fullmatch(r'(?:references/[a-f0-9]{32}|samples/[a-f0-9]{32}/\d+-\d+)\.jpg',path):
+                return None
+            token=handle(path)
+            photos[token]=self.root/path
+            return 'reviews/photo/'+token
+        for section in read(self.feed)['titles']:
+            key=section['key']
+            people={handle(pid):pid for pid in section['cast']}
+            cast=[dict(id=token,name=section['cast'][pid],photo=photo('references/'+pid+'.jpg')
+                       if pid in section['portraits'] else None) for token,pid in people.items()]
+            cards={}
+            for row in section['cards']:
+                ref=row['ref']
+                if not re.fullmatch(r'[a-f0-9]{32}/[a-f0-9]{64}/\d+',ref) or ref.split('/')[0]!=key:
+                    raise ValueError('Invalid review reference')
+                token=handle(ref)
+                pics=[dict(src=photo(p['src']),time=p['time']) for p in row['pics']]
+                cards[token]=(ref,dict(id=token,pics=pics,count=row['count'],reasons=row['reasons'],
+                                       person=handle(row['person']) if row['person'] else None))
+            token=handle('review/'+key)
+            summary=dict(id=token,title=section['title'],detail=section['detail'],item=section['item'])
+            titles[token]=(summary,cards,cast,people)
+        self.titles,self.photos,self.version=titles,photos,version
+
+    def get(self,path):
+        if not self.feed.is_file() or not self.destination.is_dir():return None
+        try:
+            with _lock:
+                self.refresh()
+                if path.startswith('reviews/photo/'):
+                    file=self.photos.get(path[14:])
+                    if not file or not file.resolve().is_relative_to(self.root.resolve()):return None
+                    return file.read_bytes(),'image/jpeg','no-store'
+                done=decisions(self.destination)
+                if path=='reviews':
+                    data=[]
+                    for summary,cards,_,_ in self.titles.values():
+                        count=sum(ref not in done for ref,_ in cards.values())
+                        if count:data.append(dict(summary,count=count))
+                elif path[8:] in self.titles:
+                    summary,cards,cast,_=self.titles[path[8:]]
+                    data=dict(summary,cast=cast,cards=[card for ref,card in cards.values() if ref not in done])
+                else:return None
+                return json.dumps(data).encode(),'application/json','no-store'
+        except (OSError,ValueError,TypeError,KeyError):
+            return None
+
+    def submit(self,body):
+        if not self.feed.is_file() or not self.destination.is_dir():return 404
+        try:
+            entry=json.loads(body)
+            if not isinstance(entry,dict) or set(entry)!={'title','card','person'} or not all(
+                    isinstance(v,str) for v in entry.values()):return 400
+        except (ValueError,RecursionError):return 400
+        try:
+            with exclusive(self.destination):
+                self.refresh()
+                title=self.titles.get(entry['title'])
+                if not title or entry['card'] not in title[1]:return 409
+                _,cards,_,people=title
+                ref,_=cards[entry['card']]
+                pid='skip' if entry['person']=='skip' else people.get(entry['person'])
+                if not pid:return 400
+                done=decisions(self.destination)
+                if ref in done:return 409
+                done[ref]=pid
+                publish(self.destination/'decisions.json',done)
+        except (OSError,ValueError,TypeError,KeyError):return 503
+        if self.after_save:
+            try:self.after_save()
+            except Exception:
+                # The durable choice remains valid. The next producer run retries projection.
+                print('Saved review. Assignment refresh pending.',flush=True)
+        return 200

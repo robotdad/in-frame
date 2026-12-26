@@ -14,8 +14,10 @@ services:
     environment:
       INFRAME_CONFIG: /etc/observer.json
       INFRAME_DATA: /data
+      INFRAME_DECISIONS: /decisions
     volumes:
       - {type: bind, source: "@LOCAL@/app.json", target: /etc/app.json, read_only: true, bind: {create_host_path: false}}
       - {type: bind, source: "@LOCAL@/observer.json", target: /etc/observer.json, read_only: true, bind: {create_host_path: false}}
       - {type: bind, source: "@LOCAL@/data", target: /data, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "@LOCAL@/decisions", target: /decisions, bind: {create_host_path: false}}
       - {type: bind, source: "@LOCAL@/sockets", target: /run/app, bind: {create_host_path: false}}

@@ -38,3 +38,15 @@ Use an isolated worker with authorized source video and locally supplied models.
 6. Publish privately to the service data directory only the manifest, catalogs, approved metadata, `movie.json`, `faceN.jpg` and the numbered JPEGs under each title's `frames/`. Keep vectors, raw inputs, model files, logs, review sheets and test clips on the worker. Restart and test a preview before enabling live use.
 
 The match window covers the previous four seconds. Just seen covers the preceding 30 seconds. These are face matches, not scene boundaries. Profiles, photos in a scene, obscured faces and rapid cuts can lead to missing or incorrect matches.
+
+## Cast review feed
+
+Review is optional. A separate offline matcher must supply a private `jobs/matching/queue-feed.json` beneath the data root. The bundled analysis commands do not produce this feed. Use a trusted producer, transfer only the feed and its referenced JPEGs and replace the feed atomically after the images arrive. Keep identifiers, samples and decisions out of Git and release bundles.
+
+The top-level object has a `titles` array in display order. Each title contains
+
+- `key` as a 32-character lowercase hexadecimal item ID, `title` and `detail` as display text, and `item` as the first 20 hex digits of SHA-256 of the movie or parent series ID in UTF-8.
+- `cast` mapping lowercase 32-digit hex person IDs to names and `portraits` listing IDs with available `references/PERSON.jpg` files.
+- `cards` containing only flagged groups. Each has `ref` formatted as `ITEM/SOURCE_SHA256/GROUP` with a lowercase hex digest and decimal group, suggested `person` or null, numeric `count`, a list of short `reasons` and `pics`. Each picture has a time in seconds in `time` and a relative `src` like `samples/ITEM/GROUP-INDEX.jpg` or an empty string. Use two examples and optionally a second pair showing a simultaneous conflict. See [the fixture](test_reviews.py).
+
+In local mode the matching folder is writable by default. Set `INFRAME_DECISIONS` to an existing private writable directory to separate decisions from a read-only feed. The hosted installer uses a dedicated volume. The app serializes saves in `decisions.json` mapping each reference to a selected person ID or `skip`. The first decision wins. **Later** leaves no record. Back up decisions and preserve the source and grouping that produced each reference. Never reuse a reference for a new clustering. Validate against the exact cut and cast before consuming decisions in an offline build. The app does not transfer them to a worker or publish a timeline.

@@ -24,3 +24,9 @@ gh release create v0.1.0-preview.1 dist/v0.1.0-preview.1/app.json dist/v0.1.0-pr
 The companion polls GitHub, verifies the app-specific signature and exact file list, builds with its host-owned Dockerfile, runs an isolated preflight, waits for idle and checks the candidate's socket. On a failed health check it restores the previous image when one exists. Explicit rollback switches to Manual. A fresh install has no previous image.
 
 The login broker, proxy, trusted key, host templates, dependencies, compose settings and data imports stay outside the signed code update. Review those separately. Back up the data and host configuration before migrations. Rolling back the image cannot reverse a migration. A move to a different release key requires an administrator to verify and install the replacement independently.
+
+## Review storage
+
+Match the deployment templates to the release. The cast review version adds `reviews.py` to the trusted bundle list and an app-owned, mode 0700 `decisions/` directory beside `data/`. Upgrading from preview.1 needs administrator review of the allowlist and Compose changes and creation of that directory before starting the new image. Keep the preview.1 templates with its bundle for recovery. A signed app update alone cannot make these host changes.
+
+The app mounts `data/` read-only and writes only review state to `/decisions`. Back up this directory separately. To enable owner review, stage the [private feed and referenced images](../DATA.md#cast-review-feed) and verify an ordinary member cannot read a sample or submit a choice. The queue is hidden if no feed exists. Pick one authoritative decision store before importing results from another machine.

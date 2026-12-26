@@ -125,6 +125,7 @@ def install(config):
     directory(local)
     directory(sockets,app,web,0o710)
     directory(local/"data",app,web)
+    directory(local/"decisions",app,web)
     directory(state,auth,auth)
     for p in users.values():
         home = Path(p.pw_dir)

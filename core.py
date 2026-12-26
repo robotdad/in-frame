@@ -1,4 +1,4 @@
-"""Household playback and read-only companion routes."""
+"""Household playback and companion routes."""
 import json, os, re, secrets, threading, time
 from pathlib import Path
 from functools import lru_cache
@@ -7,6 +7,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 from library_data import DATA, read, titles
 from filmography import Directory
 from subtitles import recent
+from reviews import ReviewStore
 
 HERE=Path(__file__).resolve().parent
 BASE=os.environ.get('INFRAME_JELLYFIN','http://127.0.0.1:8096').rstrip('/')
@@ -37,6 +38,8 @@ def sessions(rows, user, sources, household=False,describe=None):
 class Library:
     def __init__(self,auth):
         self.auth=auth
+        target=os.environ.get('INFRAME_DECISIONS')
+        self.reviews=ReviewStore(DATA/'jobs'/'matching',Path(target) if target else None)
         self.movies=[]
         self.sources={}
         self.lock=threading.Lock()
@@ -150,6 +153,9 @@ def resource(lib,name,settings=None):
         body=json.dumps(lib.captions(name.split('/')[1])).encode()
     elif name=='settings':
         body=json.dumps(dict(lib.directory.settings,**(settings or {}))).encode()
+    elif name=='reviews' or name.startswith('reviews/'):
+        if settings and settings.get('hosted') and not settings.get('owner'):return None
+        return lib.reviews.get(name)
     elif name.startswith('search?q='):
         body=json.dumps(lib.directory.search(unquote_plus(name[9:409]))).encode()
     elif re.fullmatch(r'(person|cast|playing)/[a-f0-9]{20}',name):

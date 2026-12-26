@@ -1,0 +1,63 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from reviews import ReviewStore,decisions,publish
+
+class Reviews(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.store=ReviewStore(self.root)
+        self.key='a'*32
+        self.person='c'*32
+        self.ref=self.key+'/'+'b'*64+'/4'
+        file='samples/'+self.key+'/4-1.jpg'
+        card=dict(ref=self.ref,pics=[dict(src=file,time=17),dict(src='../private.npy',time=25)],
+                  count=5,reasons=['weak likeness'],person=self.person)
+        self.title=dict(key=self.key,title='Movie',detail='1957',item='opaque',portraits=[],
+                        cast={self.person:'Actor'},cards=[card])
+        path=self.root/file
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b'jpeg')
+        publish(self.store.feed,dict(titles=[self.title]))
+        self.row=json.loads(self.store.get('reviews')[0])[0]
+        self.data=json.loads(self.store.get('reviews/'+self.row['id'])[0])
+        self.card=self.data['cards'][0]
+
+    def body(self,person=None):
+        return json.dumps(dict(title=self.row['id'],card=self.card['id'],
+                               person=person or self.card['person'])).encode()
+
+    def test_projection(self):
+        self.assertEqual(self.row['count'],1)
+        for private in (self.key,self.person,self.ref,'.npy','samples/'):
+            self.assertNotIn(private,json.dumps(self.data))
+        self.assertIsNone(self.store.get('reviews/photo/../private.npy'))
+        self.assertIsNone(self.card['pics'][1]['src'])
+        self.assertEqual(self.store.get(self.card['pics'][0]['src']),(b'jpeg','image/jpeg','no-store'))
+
+    def test_stale(self):
+        for body in (b'null',b'broken',self.body('wrong'),self.body(self.person)):
+            self.assertEqual(self.store.submit(body),400)
+        self.title['cards'][0]['ref']=self.ref.replace('b','d')
+        publish(self.store.feed,dict(titles=[self.title]))
+        self.assertEqual(self.store.submit(self.body()),409)
+        self.assertEqual(decisions(self.root),{})
+
+    def test_first_decision_wins(self):
+        with ThreadPoolExecutor(2) as workers:
+            result=list(workers.map(self.store.submit,[self.body(),self.body('skip')]))
+        self.assertEqual(sorted(result),[200,409])
+        self.assertEqual(decisions(self.root),{self.ref:self.person if result[0]==200 else 'skip'})
+        self.assertEqual(json.loads(ReviewStore(self.root).get('reviews')[0]),[])
+
+    def test_separate_decisions(self):
+        dest=self.root/'writable'
+        dest.mkdir()
+        store=ReviewStore(self.root,dest)
+        self.assertEqual(store.submit(self.body()),200)
+        self.assertEqual(decisions(dest),{self.ref:self.person})
+        self.assertEqual(decisions(self.root),{})
