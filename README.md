@@ -4,7 +4,9 @@ A quiet phone companion for Jellyfin. Find out who plays a character, see what e
 
 [Take the screenshot tour](https://robotdad.github.io/in-frame/) · [Quick start](#run-on-your-computer) · [Private hosting](deploy/README.md)
 
-Open the app while something is playing. Choose a screen if several are active. **What did they say?** shows the previous 30 seconds of timed text subtitles. **Browse** searches actors, movies and series, even when nothing is playing. Recently opened searches stay in the current tab until cleared or reloaded.
+Open the app while something is playing. Choose a screen if several are active. **What did they say?** opens on the last 30 seconds of timed text subtitles. Scroll up or tap **Earlier** for two more minutes at a time. **Back to live** catches up without moving playback on the TV.
+
+**Browse** searches actors, movies and series, even when nothing is playing. Recently opened searches stay in the current tab until cleared or reloaded.
 
 Open a title for its description, genres and cast in library billing order. Tap a cast member for a short bio and photos alongside their roles. **Through the years** appears when the pictures span more than a decade. A shorter range appears under **From the library**. An episode still uses the episode year. In Review, choosing a person opens **About** below the selection so you can check them before confirming. Metadata and picture availability depend on the library and optional imports.
 

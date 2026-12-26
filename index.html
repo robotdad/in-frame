@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101113">
 <title>In Frame</title>
+<link rel="icon" href="app-icon.png" type="image/png">
+<link rel="apple-touch-icon" href="app-icon.png">
 <style>
 :root{color-scheme:dark;--ink:#f7f4ed;--muted:#a6a7aa;--gold:#ffcf74;--line:#2c2d30;--shade:#1d1e22}
 *{box-sizing:border-box}
@@ -17,7 +19,7 @@ header,.row,.link,.movie,.bar,.line,.center{display:flex;align-items:center;gap:
 header,.bar,.line{justify-content:space-between}
 header{height:72px}
 .logo{font:italic 700 27px/1 Georgia,serif;letter-spacing:-1px}
-.logo svg{color:var(--gold);width:27px;height:27px}
+.logo svg{width:34px;height:34px;stroke:none}
 svg{height:20px;width:20px;flex-shrink:0;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .link,.pill{padding:0 14px;min-height:40px;border-radius:24px;background:var(--shade);border:1px solid #36373b;font-size:14px;font-weight:550}
 .link svg{width:17px;color:var(--gold)}
@@ -61,7 +63,7 @@ dialog .line{margin-bottom:14px}
 header .row{gap:4px}
 header .logo{gap:7px;white-space:nowrap;font-size:clamp(21px,6vw,27px)}
 #mode{white-space:nowrap;padding:0 10px;gap:6px}
-@media(max-width:395px){header,header .row{gap:0}.logo svg{width:23px}}
+@media(max-width:395px){header,header .row{gap:0}.logo{gap:6px}.logo svg{width:29px;height:29px}}
 @media(max-width:360px){#mode svg{display:none}.logo svg{display:none}}
 .choice{min-height:74px;gap:12px;text-align:left;width:100%;border-top:1px solid #343539}
 .choice img{width:78px;height:50px;object-fit:cover;border-radius:7px}
@@ -101,11 +103,14 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 .wait p{max-width:310px;margin:6px auto 22px}
 #device{color:var(--muted);font-size:13px;margin:10px 0 0}
 #said{display:flex;width:100%;justify-content:center;align-items:center;gap:9px;padding:10px 14px;margin:14px 0 20px;color:var(--gold);background:#242123;border:1px solid #423a30;border-radius:13px;font-size:14px}
-#lines{overflow:auto;max-height:55dvh}
+#lines{overflow:auto;max-height:min(55dvh,88dvh - 180px);overscroll-behavior:contain;overflow-anchor:none}
+.captionNav{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted)}
+.captionNav button{min-height:44px;color:var(--gold);font-weight:600}
+.captionNav button:disabled{color:var(--muted);cursor:default}
+#catchUp{margin-left:auto}
 .cue{color:#cbcbd2;display:grid;grid-template-columns:57px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line);line-height:1.5;font-size:16px;overflow-wrap:anywhere}
 .cue small{font-variant-numeric:tabular-nums;padding-top:3px}
 .cue.current,.cue.current small{color:var(--gold)}
-.captionNote{margin-top:0}
 .reviewStrip{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px}
 .reviewStrip button{flex:0 0 64px;height:64px;border-radius:11px;overflow:hidden;background:#292a2f;color:var(--muted);padding:0}
 .reviewStrip img{width:100%;height:100%;object-fit:cover;display:block}
@@ -228,7 +233,13 @@ img[data-thumb]{background:#292a2f}
 }
 </style>
 <main>
-<header><div class="row logo"><svg viewBox="0 0 28 28"><path d="M2 9V5Q2 2 5 2H9 M19 2H23Q26 2 26 5V9 M26 19V23Q26 26 23 26H19 M9 26H5Q2 26 2 23V19"/><circle cx="14" cy="11" r="3.6"/><path d="M7.5 21Q14 13 20.5 21"/></svg>In Frame</div>
+<header><div class="row logo"><svg aria-hidden="true" stroke="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="15" fill="#17181c"/>
+  <path d="M23 10h-7a6 6 0 0 0-6 6v7m0 18v7a6 6 0 0 0 6 6h7m18 0h7a6 6 0 0 0 6-6v-7" stroke="#ffcf74" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M50 5c1.6 7.7 3.3 9.4 11 11-7.7 1.6-9.4 3.3-11 11-1.6-7.7-3.3-9.4-11-11 7.7-1.6 9.4-3.3 11-11Z" fill="#ffcf74"/>
+  <circle cx="31.5" cy="26" r="7.3" fill="#fff4db"/>
+  <path d="M18.6 44.1c1.2-5.6 6.3-8.7 12.9-8.7s11.7 3.1 12.9 8.7c.3 1.4-.5 2.4-2.2 2.4H20.8c-1.7 0-2.5-1-2.2-2.4Z" fill="#fff4db"/>
+</svg>In Frame</div>
 <div class="row"><button class="close" id="find" aria-label="Search library" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
 <button class="close" id="settings" aria-label="Settings" hidden><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg></button>
 <button class="link" id="mode">Follow TV</button></div></header>
@@ -874,7 +885,8 @@ function fullCast(p){
   const rows=[...data.people,...data.regulars];
   const entry=(r,i)=>{
    const initials=r.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('');
-   const pic=picture(r.photo)||'<span class="initials" aria-hidden="true">'+esc(initials)+'</span>';
+    const pic=picture(r.photo||(r.profile?'cast-photo/'+r.profile:null))||
+     '<span class="initials" aria-hidden="true">'+esc(initials)+'</span>';
    const body=pic+copy(r.name,r.role);
    return r.profile?'<button class="row entry" data-credit="'+i+'">'+body+icon('right')+'</button>':'<div class="row entry">'+body+'</div>';
   };
@@ -902,6 +914,7 @@ $('seek').oninput=e=>{render(+e.target.value);run(playing)};
 $('jump').onclick=()=>{const a=m.picks.slice().sort((a,b)=>a-b);render(a.find(v=>v>time)??a[0]);run(playing)};
 setInterval(()=>{if(playing){render(base+(performance.now()-start)/1000);if(time>=m.duration)run(false)}},200);
 function waitFor(title,body){
+ if($('lines')&&$('sheet').open)$('sheet').close();
  if(listed){castRequest++;listed=''}
  $('wait').dataset.state='';
  $('screen').hidden=true;
@@ -909,31 +922,90 @@ function waitFor(title,body){
  $('wait').innerHTML=icon('tv')+'<h3>'+esc(title)+'</h3><p>'+esc(body)+'</p><button class="pill">Search library</button>';
  $('wait').querySelector('button').onclick=()=>search();
 }
-function conversationKey(p){return p.id+'/'+(p.key||p.program)}
+function conversationKey(p){return p.id+'/'+(p.dialogue||p.key||p.program)}
 let visibleCut='';
 $('said').onclick=()=>{
  const screen=selected,cut=visibleCut;
- show('What did they say?','<p class="captionNote">Last 30 seconds · <span id="captionTime"></span></p><div id="lines" aria-live="polite"><p>Checking subtitles…</p></div>');
- const request=generation;
- const valid=()=>request===generation&&$('sheet').open;
- const refresh=async()=>{
-  if(!valid())return;
-  const p=players.find(row=>row.id===screen);
-  if(!live||!p||conversationKey(p)!==cut||$('screen').hidden){$('sheet').close();return}
-  $('captionTime').textContent=(p.paused?'Paused · ':'')+(p.time==null?'Waiting':stamp(p.time));
+ show('What did they say?',`
+  <div class="captionNav"><button id="earlier" hidden>↑ Earlier</button>
+   <span id="captionTime" role="status"></span><button id="catchUp" hidden>Back to live</button></div>
+  <div id="lines" tabindex="0" aria-label="Dialogue" aria-live="polite"><p>Checking subtitles…</p></div>`);
+ const request=generation,el=$('lines'),earlier=$('earlier'),back=$('catchUp'),note=$('captionTime');
+ const valid=()=>request===generation&&$('sheet').open&&visibleCut===cut;
+ let cursor=0,rows=[],version=0,timer,track;
+ function hold(){
+  if(!back.hidden)return;
+  clearTimeout(timer);
+  version++;
+  back.hidden=false;
+  note.textContent='History';
+  el.setAttribute('aria-live','off');
+  el.querySelectorAll('.current').forEach(row=>row.classList.remove('current'));
+ }
+ function draw(message){
+  const html=rows.map(l=>'<div class="cue'+(back.hidden&&l.current?' current':'')+'"><small>'+stamp(l.start)+'</small><div>'+esc(l.text)+'</div></div>').join('')||
+    '<p>'+esc(message||'No dialogue in this interval.')+'</p>';
+  if(el.innerHTML!==html)el.innerHTML=html;
+ }
+ async function loadLines(history=false,fromScroll=false){
+  clearTimeout(timer);
+  const ticket=++version;
+  const active=()=>valid()&&ticket===version;
+  earlier.disabled=history;
+  if(history)note.textContent='Loading…';
   try{
-   const data=await fetch('dialogue/'+encodeURIComponent(screen),{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>r.json());
-   if(!valid()||visibleCut!==cut)return;
-   const msg={waiting:'Waiting for the playback position.',ended:'Playback ended.',missing:'No text subtitles for this version.',unavailable:'Could not load subtitles.'};
-   const html=(data.lines||[]).map(l=>'<div class="cue'+(l.current?' current':'')+'"><small>'+stamp(l.start)+'</small><div>'+esc(l.text)+'</div></div>').join('')||
-      '<p>'+esc(msg[data.state]||'No dialogue in the last 30 seconds.')+'</p>';
-   const el=$('lines');
-   if(el.dataset.render!==html){el.dataset.render=html;el.innerHTML=html;el.scrollTop=el.scrollHeight}
-   if(['missing','ended'].includes(data.state))return;
-  }catch{if(valid())$('lines').textContent='Checking again…'}
-  if(valid())setTimeout(refresh,2200);
+   const path='dialogue/'+encodeURIComponent(screen)+(history?'/before/'+cursor:'');
+   const data=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(15000)}).then(r=>r.json());
+   if(!active())return;
+   if(data.state==='ended'||(data.cut&&screen+'/'+data.cut!==cut)){$('sheet').close();return}
+   if(data.state!=='ready'){
+    if(history)throw Error();
+    const msg={waiting:'Waiting for the playback position.',missing:'No text subtitles for this version.'};
+    rows=[];earlier.hidden=true;note.textContent='';
+    draw(msg[data.state]||'Could not load subtitles. Retrying…');
+    if(data.state==='missing')return;
+   }else if(history){
+    if(data.track!==track||data.position<Number(el.dataset.position)){back.click();return}
+    // A cue spanning the boundary can be included in both pages.
+    const seen=new Set(rows.map(l=>JSON.stringify([l.start,l.text])));
+    const older=data.lines.filter(l=>!seen.has(JSON.stringify([l.start,l.text])));
+    const oldTop=el.scrollTop,oldHeight=el.scrollHeight,hadRows=rows.length>0;
+    rows=older.concat(rows).sort((a,b)=>a.start-b.start);
+    cursor=data.before;
+    draw();
+    // Scrolling preserves the anchor. A button press brings earlier lines into view.
+    const reveal=fromScroll?0:Math.floor(el.clientHeight/2);
+    if(hadRows&&older.length)el.scrollTop=Math.max(0,oldTop+el.scrollHeight-oldHeight-reveal);
+    note.textContent=!cursor?'Start reached':older.length?'History':'No earlier lines here';
+   }else{
+    rows=data.lines;cursor=data.before;track=data.track;
+    el.dataset.position=data.position;
+    note.textContent='Last 30s · '+stamp(data.position);
+    draw('No dialogue in the last 30 seconds.');
+    el.scrollTop=el.scrollHeight;
+   }
+   earlier.hidden=!cursor||data.state!=='ready';
+  }catch{
+   if(active())note.textContent=history?'Try again':'Retrying…';
+  }finally{
+   if(active())earlier.disabled=false;
+  }
+  if(active()&&!history)timer=setTimeout(loadLines,2200);
+ }
+ earlier.onclick=()=>{hold();loadLines(true)};
+ el.onscroll=()=>{
+  if(!valid()||el.scrollHeight-el.clientHeight-el.scrollTop<4)return;
+  hold();
+  if(el.scrollTop<=1&&!earlier.hidden&&!earlier.disabled)loadLines(true,true);
  };
- refresh();
+ back.onclick=()=>{
+  back.hidden=earlier.hidden=true;
+  el.setAttribute('aria-live','polite');
+  rows=[];cursor=0;delete el.dataset.position;
+  note.textContent='';draw('Checking subtitles…');
+  loadLines();
+ };
+ loadLines();
 };
 function selectTV(){
  const snapshot=players.slice();
@@ -953,6 +1025,7 @@ async function poll(){
   if(request!==epoch)return;
   if(data.state==='offline'){waitFor('Preview only','Start the Jellyfin connection to follow a screen.');return}
   if(data.state!=='ready')throw Error();
+  const previous=players.find(x=>x.id===selected);
   players=data.players;
   let p=players.find(x=>x.id===selected);
   if(!selected&&players.length===1)p=players[0];
@@ -968,6 +1041,7 @@ async function poll(){
   }
   selected=p.id;
   if($('lines')&&visibleCut!==conversationKey(p))$('sheet').close();
+  else if($('lines')&&$('sheet').open&&previous?.time!=null&&p.time<previous.time)$('catchUp').click();
   visibleCut=conversationKey(p);
   const f=movies.find(x=>x.key===p.key);
   if(!f)fullCast(p);

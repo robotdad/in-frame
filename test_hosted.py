@@ -17,6 +17,32 @@ class HostedTests(unittest.TestCase):
         headers=[(b'host',host.encode()),*[(b'x-house-user',u.encode()) for u in users],*other]
         return self.app.serve(dict(path='/'+name,method='GET',headers=headers))
 
+    def test_dialogue_history_uses_active_screen(self):
+        screen='x'*16
+        path='dialogue/'+screen+'/before/'
+        lib=self.app.lib
+        lib.dialogue[screen]=('item','one',203,4)
+        with patch.object(lib,'status'),patch('core.recent',return_value={'state':'ready'}) as recent:
+            self.assertEqual(self.get(path+'9000')[0],401)
+            self.assertEqual(self.get(path+'-1',('a',))[0],404)
+            self.assertEqual(self.get(path+'9'*13,('a',))[0],404)
+            self.assertEqual(self.get(path+'9000',('a',))[0],200)
+            recent.assert_called_once_with('item','one',203,4,lib.metadata,lib.fetch_vtt,9000)
+            def changed(*args):
+                lib.dialogue[screen]=('item','two',32,4)
+                return {'state':'ready'}
+            recent.side_effect=changed
+            self.assertEqual(lib.captions(screen,9000),{'state':'ended'})
+
+    def test_home_screen_icon(self):
+        status,(icon,mime,_)=self.get('app-icon.png',('a',))
+        self.assertEqual((status,mime),(200,'image/png'))
+        self.assertEqual(icon[:8],b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(int.from_bytes(icon[16:20],'big'),180)
+        self.assertEqual(int.from_bytes(icon[20:24],'big'),180)
+        self.assertEqual(icon,(Path(__file__).parent/'docs/assets/apple-touch-icon.png').read_bytes())
+        self.assertEqual(self.get('app-icon.png')[0],401)
+
     def test_title_metadata_and_fallback_privacy(self):
         lib=self.app.lib
         with patch.object(lib,'item',return_value=dict(Overview='A <i>short</i> synopsis',
