@@ -1,7 +1,9 @@
-# In Frame v0.1.0-preview.2
+# In Frame v0.1.0-preview.3
 
-Browse now includes **Review cast** when a private review feed is available. Compare scene samples with cast photos, confirm or correct an actor, leave a group unnamed, or save it for later.
+**Browse** opens search and remembers the last six results you opened in this tab. Clear the list or reload to forget them. The original scene previews are gone from Browse.
 
-Live timelines show confident matches and saved approvals above the full cast on the next playback refresh. A separate offline producer supplies timestamps, matches and images. No media, models, credentials or library data are bundled.
+**Review cast** shows pending scene thumbnails under each title. Tap a thumbnail to jump directly to that group. Close or Back returns to the same filtered list and scroll position. Character names appear before actor names when available.
 
-**Host upgrade required from preview.1.** Review the [deployment changes](https://github.com/robotdad/in-frame/blob/v0.1.0-preview.2/deploy/README.md) before installing the signed bundle. The file allowlist and decisions mount have changed. Optional login-free access lets everyone on the allowed private networks see shared playback, dialogue and cast samples and submit approvals. Update administration still requires sign-in.
+**Animation** uses manual character and voice credits without actor-photo suggestions. No audio is analyzed. The optional [review feed fields](DATA.md#cast-review-feed) enable character names and animation handling. Existing feeds still work.
+
+The signed preview uses the same runtime file list and mounts as preview.2. Hosts upgrading from preview.1 should first review the [deployment changes](https://github.com/robotdad/in-frame/blob/v0.1.0-preview.2/deploy/README.md). No library data, images or credentials are bundled.

@@ -27,6 +27,7 @@ def compact(i):
         if p.get('Type') in ('Actor','GuestStar') and p.get('Id') and p.get('Name'):
             cast[p['Id']]=[p['Name'],p.get('Role') or '']
     return dict(title=i['Name'],year=i.get('ProductionYear'),kind=i['Type'],
+                animation=any(g.casefold()=='animation' for g in i.get('Genres') or []),
                 tmdb=(i.get('ProviderIds') or {}).get('Tmdb'),series=i.get('SeriesId'),
                 season=i.get('ParentIndexNumber'),episode=i.get('IndexNumber'),cast=cast)
 
@@ -38,7 +39,7 @@ def scan(auth):
     for kind in ['Movie','Series','Episode']:
         offset=0
         while True:
-            page=jelly(auth,'/Items',Recursive='true',IncludeItemTypes=kind,Fields='People,ProviderIds',
+            page=jelly(auth,'/Items',Recursive='true',IncludeItemTypes=kind,Fields='People,ProviderIds,Genres',
                        SortBy='SortName',StartIndex=offset,Limit=150,EnableImages='false',EnableUserData='false')
             total=page['TotalRecordCount']
             if offset==0:print(kind,total,flush=True)

@@ -34,6 +34,12 @@ class LiveTests(unittest.TestCase):
         self.live.update(players,rows)
         return [p.get('scene') for p in players]
 
+    def test_animation_manual_only(self):
+        self.live.directory.items['show']['animation']=True
+        self.assertIsNone(self.view(9)[0])
+        publish(self.store.destination/'decisions.json',{self.key+'/'+self.sha+'/2':self.guest})
+        self.assertEqual([p['name'] for p in self.view(9)[0]['now']],['Guest'])
+
     def test_seek_two_screens_and_boundaries(self):
         before,current,past,later,gone,missing=self.view(4,12,13,51,52,None)
         self.assertIsNone(before)

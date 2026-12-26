@@ -39,6 +39,20 @@ class Reviews(unittest.TestCase):
         self.assertIsNone(self.card['pics'][1]['src'])
         self.assertEqual(self.store.get(self.card['pics'][0]['src']),(b'jpeg','image/jpeg','no-store'))
 
+    def test_character_picker_and_pending_thumbnails(self):
+        self.title.update(roles={self.person:'Pilot (voice)'},animation=True,portraits=[self.person])
+        publish(self.store.feed,dict(titles=[self.title]))
+        store=ReviewStore(self.root)
+        row=json.loads(store.get('reviews')[0])[0]
+        data=json.loads(store.get('reviews/'+row['id'])[0])
+        self.assertTrue(data['animation'])
+        self.assertEqual(data['cast'][0]['role'],'Pilot (voice)')
+        self.assertIsNone(data['cast'][0]['photo'])
+        self.assertIsNone(data['cards'][0]['person'])
+        self.assertEqual(row['examples'],[dict(id=self.card['id'],src=self.card['pics'][0]['src'])])
+        self.assertEqual(store.submit(self.body()),200)
+        self.assertEqual(json.loads(store.get('reviews')[0]),[])
+
     def test_stale(self):
         for body in (b'null',b'broken',self.body('wrong'),self.body(self.person)):
             self.assertEqual(self.store.submit(body),400)

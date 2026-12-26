@@ -58,8 +58,11 @@ class ReviewStore:
         for section in read(self.feed)['titles']:
             key=section['key']
             people={handle(pid):pid for pid in section['cast']}
-            cast=[dict(id=token,name=section['cast'][pid],photo=photo('references/'+pid+'.jpg')
-                       if pid in section['portraits'] else None) for token,pid in people.items()]
+            animation=section.get('animation') is True
+            roles=section.get('roles') or {}
+            cast=[dict(id=token,name=section['cast'][pid],role=roles.get(pid,''),
+                       photo=photo('references/'+pid+'.jpg')
+                       if not animation and pid in section['portraits'] else None) for token,pid in people.items()]
             cards={}
             for row in section['cards']:
                 ref=row['ref']
@@ -68,9 +71,10 @@ class ReviewStore:
                 token=handle(ref)
                 pics=[dict(src=photo(p['src']),time=p['time']) for p in row['pics']]
                 cards[token]=(ref,dict(id=token,pics=pics,count=row['count'],reasons=row['reasons'],
-                                       person=handle(row['person']) if row['person'] else None))
+                                       person=handle(row['person']) if not animation and row['person'] else None))
             token=handle('review/'+key)
-            summary=dict(id=token,title=section['title'],detail=section['detail'],item=section['item'])
+            summary=dict(id=token,title=section['title'],detail=section['detail'],item=section['item'],
+                         animation=animation)
             titles[token]=(summary,cards,cast,people)
         self.titles,self.photos,self.version=titles,photos,version
 
@@ -87,8 +91,11 @@ class ReviewStore:
                 if path=='reviews':
                     data=[]
                     for summary,cards,_,_ in self.titles.values():
-                        count=sum(ref not in done for ref,_ in cards.values())
-                        if count:data.append(dict(summary,count=count))
+                        pending=[card for ref,card in cards.values() if ref not in done]
+                        if pending:
+                            examples=[dict(id=c['id'],src=next((p['src'] for p in c['pics'] if p['src']),None))
+                                      for c in pending]
+                            data.append(dict(summary,count=len(pending),examples=examples))
                 elif path[8:] in self.titles:
                     summary,cards,cast,_=self.titles[path[8:]]
                     data=dict(summary,cast=cast,cards=[card for ref,card in cards.values() if ref not in done])

@@ -56,7 +56,9 @@ class Scenes:
         parent=record.get('series') or key
         cast={**self.directory.items.get(parent,{}).get('cast',{}),**record.get('cast',{})}
         prefix=key+'/'+data['sha256']+'/'
-        assigned=dict(data['auto'])
+        animation=(data.get('animation') or record.get('animation') or
+                   self.directory.items.get(parent,{}).get('animation'))
+        assigned={} if animation else dict(data['auto'])
         for group in data['review']:
             pid=choices.get(prefix+group)
             if pid and pid!='skip':assigned[group]=pid

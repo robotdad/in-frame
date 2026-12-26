@@ -105,7 +105,15 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 .cue{color:#cbcbd2;display:grid;grid-template-columns:57px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line);line-height:1.5;font-size:16px;overflow-wrap:anywhere}
 .cue small{font-variant-numeric:tabular-nums;padding-top:3px}
 .cue.current,.cue.current small{color:var(--gold)}
-.captionNote{margin-top:0}#previews{margin-bottom:12px}
+.captionNote{margin-top:0}
+.reviewStrip{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px}
+.reviewStrip button{flex:0 0 64px;height:64px;border-radius:11px;overflow:hidden;background:#292a2f;color:var(--muted);padding:0}
+.reviewStrip img{width:100%;height:100%;object-fit:cover;display:block}
+.reviewStrip button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.pendingTitle{padding-bottom:9px}
+.recentHeading{display:flex;align-items:center;justify-content:space-between;margin:18px 0 4px}
+.recentHeading h3{margin:0}.recentHeading button{color:var(--gold);min-height:40px}
+#roleDetail{font-size:15px;line-height:1.35;margin:-7px 0 14px;color:var(--gold)}
 .admin{display:block;padding-top:18px;color:var(--gold);font-size:14px}
 #screen.listing #hero{display:none}
 #screen:not(.listing) #liveMatches{display:none}
@@ -185,12 +193,17 @@ let movies=[],m,time=0,live=false,playing=false,start=0,base=0,selected='',playe
 const frame=(film,s)=>film.key+'/frames/'+Math.min(film.last,Math.max(1,2*Math.floor((s-1)/2)+1))+'.jpg';
 const face=id=>m.key+'/face'+id+'.jpg';
 $('close').innerHTML=icon('close');
-$('close').onclick=()=>$('sheet').close();
-$('sheet').onclick=e=>{if(e.target===$('sheet') && e.clientY<$('sheet').getBoundingClientRect().top)$('sheet').close()};
+let reviewReturn=null;
+function dismiss(){if(reviewReturn)reviewReturn();else $('sheet').close()}
+$('close').onclick=dismiss;
+$('sheet').oncancel=e=>{if(reviewReturn){e.preventDefault();dismiss()}};
+$('sheet').onclick=e=>{if(e.target===$('sheet') && e.clientY<$('sheet').getBoundingClientRect().top)dismiss()};
 $('jump').innerHTML='Next scene '+icon('skip');
 let generation=0;
 function show(title,html,back){
  generation++;
+ reviewReturn=null;
+ $('close').setAttribute('aria-label','Close');
  $('back').hidden=!back;$('back').onclick=back||null;
  $('sheetTitle').textContent=title;
  $('content').innerHTML=html;
@@ -331,14 +344,14 @@ async function reviewEntry(back,item){
     copy('Review cast',n+' pending · '+titles.length+(titles.length===1?' title':' titles'))+icon('right')+'</button>':'';
    if(n)$('openReviews').onclick=()=>{
     const list=()=>reviewList(back,item,query?.value||'');
-    if(item&&titles.length===1)reviewTitle(titles[0],back);else list();
+    list();
    };
   }
   query?.addEventListener('input',renderEntry);
   renderEntry();
  }catch{} // A library without a review feed has no queue.
 }
-async function reviewList(back,item,q){
+async function reviewList(back,item,q,position=0){
  show('Review cast','<input class="field" type="search" id="reviewQuery" aria-label="Search pending titles" placeholder="Search pending titles"><div id="pending">Loading…</div>',back);
  const el=$('reviewQuery'),list=$('pending');
  el.value=q;
@@ -346,25 +359,37 @@ async function reviewList(back,item,q){
   const rows=(await json('reviews')).filter(r=>!item||r.item===item);
   el.oninput=()=>{
    const filtered=matching(rows,el.value);
-   list.innerHTML=filtered.map((r,i)=>'<button class="row entry" data-review="'+i+'">'+copy(r.title,r.detail)+
-    '<span class="reviewCount">'+r.count+'</span>'+icon('right')+'</button>').join('')||
+   list.innerHTML=filtered.map((r,i)=>'<button class="row entry pendingTitle" data-review="'+i+'">'+
+    copy(r.title,[r.detail,r.animation?'Animation':''].filter(Boolean).join(' · '))+
+    '<span class="reviewCount">'+r.count+'</span>'+icon('right')+'</button>'+
+    '<div class="reviewStrip">'+(r.examples||[]).map((ex,j)=>
+     '<button data-review="'+i+'" data-example="'+j+'" aria-label="'+esc('Review '+r.title+', sample '+(j+1))+'">'+
+     (ex.src?'<img loading="lazy" alt="" src="'+esc(ex.src)+'">':(j+1))+'</button>').join('')+'</div>').join('')||
     (rows.length?'No matching titles.':'All caught up.');
    list.onclick=e=>{
     const b=e.target.closest('[data-review]');
-    if(b)reviewTitle(filtered[b.dataset.review],()=>reviewList(back,item,el.value));
+    if(!b)return;
+    const row=filtered[b.dataset.review],top=$('sheet').scrollTop,filter=el.value;
+    reviewTitle(row,()=>reviewList(back,item,filter,top),row.examples?.[b.dataset.example]?.id);
    };
   };
   el.oninput();
+  if(list.isConnected)$('sheet').scrollTop=position;
  }catch{list.textContent='Unable to load reviews. Go back to try again.'}
 }
-async function reviewTitle(row,back){
+async function reviewTitle(row,back,selected){
  show('Review cast','<p>Loading…</p>',back);
+ reviewReturn=back;
+ $('close').setAttribute('aria-label','Return to review list');
  const request=generation,active=()=>request===generation&&$('sheet').open;
  let data;
  try{data=await json('reviews/'+row.id)}
  catch{if(active())$('content').textContent='Queue changed or unavailable. Go back to refresh.';return}
  if(!active())return;
- const cards=data.cards,cast=data.cast.sort((a,b)=>a.name.localeCompare(b.name));
+ const credit=p=>p.role?p.role+' — '+p.name:p.name;
+ const cards=data.cards,cast=data.cast.sort((a,b)=>credit(a).localeCompare(credit(b)));
+ const start=cards.findIndex(c=>c.id===selected);
+ if(start>0)cards.unshift(...cards.splice(start,1));
  let deferred=0;
  const figure=(src,label)=>'<figure>'+(picture(src)||'<span class="missing">No photo</span>')+'<figcaption>'+esc(label)+'</figcaption></figure>';
  const heading='<h3>'+esc(data.title)+'</h3>';
@@ -378,19 +403,22 @@ async function reviewTitle(row,back){
   }
   const pair=c.pics.slice(2);
   $('content').innerHTML=heading+'<p class="reviewMeta">'+esc([data.detail,c.count+' sightings',cards.length+' left'].filter(Boolean).join(' · '))+'</p>'+
-   '<div class="reviewGrid">'+c.pics.slice(0,2).map(p=>figure(p.src,stamp(p.time))).join('')+'<div id="portrait"></div></div>'+
+   '<div class="reviewGrid'+(data.animation?' pair':'')+'">'+c.pics.slice(0,2).map(p=>figure(p.src,stamp(p.time))).join('')+
+   (data.animation?'':'<div id="portrait"></div>')+'</div>'+
    (pair.length?'<details><summary>Two faces at '+stamp(pair[0].time)+'</summary><div class="reviewGrid pair">'+
     pair.map((p,i)=>figure(p.src,'Face '+(i+1))).join('')+'</div></details>':'')+
    '<p class="reviewReason">'+esc(c.reasons.filter(r=>!pair.length||r!=='multiple faces in one frame').join(' · '))+'</p>'+
-   '<label for="credit">'+(c.person?'Suggested actor':'Actor')+'</label>'+
-   '<select class="field" id="credit"><option value="">Choose an actor</option>'+
-   cast.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===c.person?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>'+
+   '<label for="credit">'+(data.animation?'Character and voice actor':c.person?'Suggested cast member':'Character and actor')+'</label>'+
+   '<select class="field" id="credit"><option value="">Choose a cast member</option>'+
+   cast.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===c.person?'selected':'')+'>'+esc(credit(p))+'</option>').join('')+'</select>'+
+   '<p id="roleDetail"></p>'+
    '<div class="reviewActions"><button class="pill" id="approve">Confirm</button><button class="pill" id="unnamed">Leave unnamed</button>'+
    '<button class="pill" id="later">Later</button></div><p id="reviewStatus" role="status">'+esc(status)+'</p>';
   const select=$('credit'),confirm=$('approve'),note=$('reviewStatus');
   select.onchange=()=>{
    const person=cast.find(p=>p.id===select.value);
-   $('portrait').innerHTML=figure(person?.photo,'Cast photo');
+   if(!data.animation)$('portrait').innerHTML=figure(person?.photo,'Cast photo');
+   $('roleDetail').textContent=person?credit(person):'';
    confirm.disabled=!person||!c.pics.some(p=>p.src);
    confirm.textContent=person?'Confirm '+person.name:'Confirm';
   };
@@ -419,8 +447,9 @@ async function reviewTitle(row,back){
  }
  renderCard();
 }
+let recentChoices=[];
 function search(value='',focus=true){
- show('Search '+config.libraryName,'<input type="search" class="field" aria-label="Search" id="query" autocomplete="off" placeholder="Actor, movie or series"><div id="reviewEntry"></div><div id="previews"></div><div id="results"></div>');
+ show('Search '+config.libraryName,'<input type="search" class="field" aria-label="Search" id="query" autocomplete="off" placeholder="Actor, movie or series"><div id="reviewEntry"></div><div id="recentChoices"></div><div id="results"></div>');
  const el=$('query');
  reviewEntry(()=>search(el.value,false));
  el.value=value;
@@ -430,21 +459,24 @@ function search(value='',focus=true){
   clearTimeout(timer);
   const q=el.value.trim(),request=++generation;
   $('results').innerHTML='';
-  const matches=movies.filter(f=>f.title.toLowerCase().includes(q.toLowerCase())).slice(0,6);
-  $('previews').innerHTML=matches.length?'<h2 class="heading">Scene previews</h2>'+matches.map(f=>'<button class="choice row" data-film="'+movies.indexOf(f)+'"><img alt="" src="'+frame(f,f.picks[0])+'">'+copy(f.title,f.year+' · '+Math.round(f.duration/60)+' min')+icon('play')+'</button>').join(''):'';
-  $('previews').onclick=e=>{
-   const b=e.target.closest('[data-film]');if(!b)return;
-   const film=movies[b.dataset.film];
-   $('sheet').close();if(live)setMode(false,film);else load(film,film.picks[0]);
+  $('recentChoices').innerHTML='';
+  const open=r=>{
+   const back=()=>search(q,false);
+   recentChoices=[r,...recentChoices.filter(p=>(p.profile||p.item)!==(r.profile||r.item))].slice(0,6);
+   if(r.profile)detail(r,back);else cast(r,back);
   };
+  if(!q&&recentChoices.length){
+   $('recentChoices').innerHTML='<div class="recentHeading"><h3>Recently opened</h3><button id="clearRecent">Clear</button></div>';
+   $('clearRecent').onclick=()=>{recentChoices=[];el.oninput()};
+   choices(recentChoices,open);
+  }
   if(q.length<2||!config.search)return;
   timer=setTimeout(async()=>{
    if(request!==generation)return;
    try{
     const rows=await json('search?q='+encodeURIComponent(q));
     if(request!==generation)return;
-    const back=()=>search(q);
-    choices(rows,r=>r.profile?detail(r,back):cast(r,back));
+    choices(rows,open);
    }catch{if(request===generation)$('results').textContent='Search unavailable.'}
   },160);
  };
