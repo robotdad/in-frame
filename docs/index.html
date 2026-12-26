@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Frame · A second screen for Jellyfin</title>
+<meta name="description" content="See who's in a scene, catch the last line of dialogue and explore your Jellyfin cast from your phone. A self-hosted, open-source companion.">
+<meta name="theme-color" content="#101113">
+<meta property="og:title" content="In Frame · A second screen for Jellyfin">
+<meta property="og:description" content="Look up a face or a line of dialogue while the TV keeps playing.">
+<meta property="og:image" content="https://robotdad.github.io/in-frame/assets/desktop.png">
+<link rel="icon" type="image/svg+xml" href="assets/in-frame.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+<script defer src="site.js"></script>
+</head>
+<body id="top">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+ <symbol id="diagonal" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="14" rx="2"/><path d="M12 18v3m-4 0h8"/></symbol>
+ <symbol id="bubble" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10q0 2-2 2h-9l-5 4v-4q-2 0-2-2V6q0-2 2-2ZM8 9h8m-8 4h5"/></symbol>
+ <symbol id="group" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-7.5 14-7.5 14 0m0-15a3 3 0 0 1 0 6m1 3q5 1 5 6"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+</svg>
+<header>
+ <nav class="wrap" aria-label="Main">
+  <a class="brand" href="#top"><img width="42" height="42" src="assets/in-frame.svg" alt="">In Frame</a>
+  <a class="nav-item" href="#tour">Screenshots</a>
+  <a class="nav-item" href="#setup">Setup</a>
+  <a class="repo" href="https://github.com/robotdad/in-frame"><svg viewBox="0 0 24 24" aria-hidden="true" class="github"><path d="M12 .7A11.5 11.5 0 0 0 8.36 23.1c.58.1.79-.25.79-.56v-2.15c-3.2.7-3.88-1.35-3.88-1.35-.52-1.34-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.09 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.26 3.36.97.1-.74.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18A11.02 11.02 0 0 1 12 6.24c.98 0 1.96.13 2.87.39 2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.27 5.68.42.36.78 1.06.78 2.14v3.13c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>GitHub<svg aria-hidden="true"><use href="#diagonal"/></svg></a>
+ </nav>
+</header>
+<main>
+ <section class="hero">
+  <div class="wrap intro">
+   <div class="copy">
+    <div class="eyebrow"><span class="dot"></span>A companion for Jellyfin</div>
+    <h1>Who’s in<br><em>this scene?</em></h1>
+    <p>Put a name to a face, catch a line you missed, or find out where you’ve seen that actor before. All on your phone, while the TV keeps playing.</p>
+    <div class="actions">
+     <a class="button" href="#setup">Get started <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+     <a class="plain" href="#tour">See the app <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="fine">Self-hosted <i></i> Open source <i></i> MIT license</div>
+   </div>
+   <div class="stage">
+    <div class="reel" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+    <a class="phone zoom" href="assets/scene.png" aria-label="Enlarge the phone screenshot">
+     <img src="assets/scene.png" width="804" height="1748" fetchpriority="high" alt="In Frame following Blade Runner 2099 at 27:33. Cora, Olwen Resch and Vinz appear with their actors.">
+    </a>
+   </div>
+  </div>
+ </section>
+ <section id="tour" class="wrap tour">
+  <div class="section-head">
+   <div><p class="label">On your screen</p><h2>Follow along.</h2></div>
+   <p>Choose the Jellyfin screen you’re watching. In Frame follows its playback position, even when you pause or skip ahead.</p>
+  </div>
+  <div class="switch" role="group" aria-label="Choose an app screenshot">
+   <a href="assets/desktop.png" data-view="cast" aria-pressed="true" role="button"><svg aria-hidden="true"><use href="#monitor"/></svg>Scene cast</a>
+   <a href="assets/captions.png" data-view="lines" aria-pressed="false" role="button"><svg aria-hidden="true"><use href="#bubble"/></svg>Dialogue</a>
+   <a href="assets/review.png" data-view="review" aria-pressed="false" role="button"><svg aria-hidden="true"><use href="#check"/></svg>Review cast</a>
+   <a href="assets/picker.png" data-view="photos" aria-pressed="false" role="button"><svg aria-hidden="true"><use href="#group"/></svg>Choose by photo</a>
+  </div>
+  <div class="feature">
+   <a class="display zoom" href="assets/desktop.png" aria-label="Enlarge selected screenshot">
+    <img id="shot" src="assets/desktop.png" width="1710" height="1197" alt="A desktop view of the characters on screen, a recently seen actor and the episode cast.">
+    <span class="expand"><svg aria-hidden="true"><use href="#expand"/></svg></span>
+   </a>
+   <div class="detail" aria-live="polite">
+    <p class="label" id="device">Desktop · 28:39</p>
+    <h3 id="headline">Who just walked out?</h3>
+    <p id="description">In this scene, Michelle Yeoh and Hunter Schafer are still on screen. David Dencik is under “Just seen” for 30 seconds after his last appearance.</p>
+    <p id="note">Scene matches need a scan of the exact cut you’re watching. The full cast is available while you wait.</p>
+    <button id="next" type="button">Next screenshot <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+   </div>
+  </div>
+ </section>
+ <section class="setup" id="setup">
+  <div class="wrap">
+   <p class="label">Setup</p>
+   <h2>Start with Jellyfin.</h2>
+   <p>Run In Frame on your own server and open it in a browser. Your phone never needs the server’s access token.</p>
+   <div class="steps">
+    <article><span>01</span><h3>Connect your server</h3><p>Set up the observer account, build the cast index and test playback on your computer.</p><a href="https://github.com/robotdad/in-frame#run-on-your-computer">Quick start <svg aria-hidden="true"><use href="#diagonal"/></svg></a></article>
+    <article><span>02</span><h3>Open it on your phone</h3><p>Host the app on your private network with HTTPS. Choose who can see sessions and review matches.</p><a href="https://github.com/robotdad/in-frame/blob/main/deploy/README.md">Private hosting guide <svg aria-hidden="true"><use href="#diagonal"/></svg></a></article>
+    <article><span>03 <small>Optional</small></span><h3>Add scene matching</h3><p>Connect a scan worker to the queue. Active playback gets priority, followed by new arrivals and the backlog.</p><a href="https://github.com/robotdad/in-frame/blob/main/WORKERS.md">Worker guide <svg aria-hidden="true"><use href="#diagonal"/></svg></a></article>
+   </div>
+   <a class="agents" href="https://github.com/robotdad/in-frame/blob/main/AGENTS.md">Setting up with a coding agent? <strong>Read the agent guide <svg aria-hidden="true"><use href="#arrow"/></svg></strong></a>
+  </div>
+ </section>
+</main>
+<footer class="wrap">
+ <div><a class="brand" href="#top"><img width="34" height="34" alt="" src="assets/in-frame.svg">In Frame</a><a href="https://github.com/robotdad/in-frame/releases">Releases</a><a href="https://github.com/robotdad/in-frame/issues">Issues</a><a href="https://github.com/robotdad/in-frame/blob/main/LICENSE">MIT</a></div>
+ <p>Independent open-source software for Jellyfin. Screenshots show <cite>Blade Runner 2099</cite>, “Kill the Killers”. Images, dialogue and other media belong to their respective owners.</p>
+</footer>
+<dialog aria-label="Screenshot viewer"><button class="close" type="button" aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body>
+</html>
