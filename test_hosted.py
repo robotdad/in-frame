@@ -58,5 +58,25 @@ class HostedTests(unittest.TestCase):
 
     def test_lans(self):
         cfg=dict(app='in-frame',origin='https://screen.test',lan='10.0.1.0/24',ip='10.0.1.2',additional_lans=['10.0.2.0/24'])
+        self.assertIn('auth_request /verify',web_settings(cfg)['APP_ACCESS'])
+        self.assertEqual(web_settings(dict(cfg,open_lan=True))['APP_ACCESS'],'set $member "@lan";')
+        with self.assertRaises(ValueError):web_settings(dict(cfg,open_lan='false'))
         self.assertIn('allow 10.0.2.0/24',web_settings(cfg)['LAN'])
         with self.assertRaises(ValueError):web_settings(dict(cfg,additional_lans=['0.0.0.0/0']))
+
+    def test_open_lan_has_no_owner_identity(self):
+        self.assertEqual(self.get('',('@lan',))[0],401)
+        self.app.open_lan=True
+        self.assertEqual(self.get('')[0],401)
+        self.assertEqual(self.get('',('a',))[0],401)
+        self.assertEqual(self.get('',('@lan','a'))[0],401)
+        settings=json.loads(self.get('settings',('@lan',))[1][0])
+        self.assertTrue(settings['lan'])
+        self.assertFalse(settings['owner'])
+        self.assertEqual(self.get('admin/updates',('@lan',))[0],404)
+        with patch.object(self.app.lib.reviews,'submit',return_value=200):
+            headers=[(b'host',b'screen.test'),(b'origin',b'https://screen.test'),
+                     (b'x-house-user',b'@lan'),(b'content-type',b'application/json'),(b'x-inframe',b'1')]
+            post=dict(path='/reviews',method='POST',headers=headers)
+            self.assertEqual(self.app.serve(post,b'{}')[0],200)
+            self.assertEqual(self.app.serve(dict(post,headers=headers[:-1]),b'{}')[0],403)

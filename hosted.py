@@ -13,6 +13,7 @@ class App:
         self.local=local
         self.active=0
         self.members=config['members']
+        self.open_lan=config.get('open_lan') is True
         self.origin=config['origin']
         origin=urlsplit(self.origin)
         if not local and (origin.scheme!='https' or not origin.hostname or origin.path or origin.query or
@@ -36,10 +37,13 @@ class App:
         settings={}
         if not self.local:
             users=headers(b'x-house-user')
-            if len(users)!=1 or users[0] not in self.members:return 401,None
-            settings=dict(hosted=True,owner=self.members[users[0]].get('owner') is True)
+            if self.open_lan and users==['@lan']:
+                settings=dict(hosted=True,owner=False,lan=True)
+            elif len(users)==1 and users[0] in self.members and not self.open_lan:
+                settings=dict(hosted=True,owner=self.members[users[0]].get('owner') is True)
+            else:return 401,None
         if post:
-            if not self.local and not settings['owner']:return 403,None
+            if not self.local and not (settings['owner'] or settings.get('lan')):return 403,None
             if (headers(b'origin')!=[self.origin] or headers(b'x-inframe')!=['1'] or
                     headers(b'content-type')!=['application/json']):return 403,None
             if len(body)>1024:return 413,None

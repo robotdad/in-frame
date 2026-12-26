@@ -8,6 +8,7 @@ from library_data import DATA, read, titles
 from filmography import Directory
 from subtitles import recent
 from reviews import ReviewStore
+from scenes import Scenes
 
 HERE=Path(__file__).resolve().parent
 BASE=os.environ.get('INFRAME_JELLYFIN','http://127.0.0.1:8096').rstrip('/')
@@ -50,6 +51,7 @@ class Library:
         self.until=0
         self.keys=set()
         self.directory=Directory()
+        self.scenes=Scenes(self.reviews,self.directory)
         for k in titles():
             cat=read(DATA/f'{k}-catalog.json')
             movie=read(DATA/k/'movie.json')
@@ -117,6 +119,7 @@ class Library:
                         players=sessions(rows,self.auth['user'],self.sources,
                                          self.auth.get('household',False),describe)
                     by_id={r['Id']:r for r in rows if r.get('Id')}
+                    self.scenes.update(players,by_id)
                     dialogue={}
                     # Only expose per-process opaque screen handles to the phone.
                     for player in players:
@@ -129,6 +132,7 @@ class Library:
                     self.last=dict(state='ready',players=players)
                     self.active=active
                 except (ValueError,OSError,KeyError):
+                    self.scenes.photos={}
                     self.active={}
                     self.dialogue={}
                     self.last=dict(state='unreachable',players=[])
@@ -154,7 +158,7 @@ def resource(lib,name,settings=None):
     elif name=='settings':
         body=json.dumps(dict(lib.directory.settings,**(settings or {}))).encode()
     elif name=='reviews' or name.startswith('reviews/'):
-        if settings and settings.get('hosted') and not settings.get('owner'):return None
+        if settings and settings.get('hosted') and not (settings.get('owner') or settings.get('lan')):return None
         return lib.reviews.get(name)
     elif name.startswith('search?q='):
         body=json.dumps(lib.directory.search(unquote_plus(name[9:409]))).encode()
@@ -164,6 +168,12 @@ def resource(lib,name,settings=None):
         if result is None:
             return None
         body=json.dumps(result).encode()
+    elif name.startswith('scene-photo/'):
+        photo=lib.scenes.photos.get(name)
+        if not photo:return None
+        try:body=photo.read_bytes()
+        except OSError:return None
+        mime='image/jpeg'
     elif name in lib.directory.images:
         body=lib.directory.images[name].read_bytes()
         mime='image/jpeg'

@@ -28,6 +28,11 @@ def web_settings(config):
     if url.port == 443:
         url = urlsplit("https://" + url.hostname)
     lan = ipaddress.IPv4Network(config["lan"])
+    open_lan = config.get("open_lan", False)
+    require(type(open_lan) is bool, "open_lan must be a boolean")
+    access = ('set $member "@lan";' if open_lan else
+              'auth_request /verify;\n            auth_request_set $member $upstream_http_x_house_user;\n'
+              '            error_page 401 = @signin;')
     extra = [ipaddress.IPv4Network(x) for x in config.get("additional_lans", [])]
     private = [ipaddress.IPv4Network(x) for x in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")]
     require(all(any(net.subnet_of(block) for block in private) for net in [lan,*extra]),
@@ -58,7 +63,7 @@ def web_settings(config):
     return dict(ORIGIN=url.geturl(), NAME=url.hostname, HOST=url.netloc,
                 LAN=";\n        allow ".join(map(str,[lan,*extra])),
                 LISTEN=f"{ip}:{port}" + (" ssl" if proxy is None else ""),
-                TRANSPORT=transport,
+                TRANSPORT=transport, APP_ACCESS=access,
                 BIND_CAP=" CAP_NET_BIND_SERVICE" if port < 1024 else "",
                 BIND_ARGS="--inh-caps=+net_bind_service --ambient-caps=+net_bind_service " if port < 1024 else "")
 
@@ -144,7 +149,7 @@ def install(config):
     shutil.copytree(config["libs"],base/"libs")
     put(base/"auth.json",dict(title=config["title"],origin=origin,accounts=accounts,update_admins=admins,
         uids={k:p.pw_uid for k,p in users.items()},certificate_sha256=config["certificate_sha256"]),0o640,auth)
-    put(local/"app.json",dict(origin=origin,members={k:dict(name=v,owner=k in admins)
+    put(local/"app.json",dict(origin=origin,open_lan=config.get("open_lan",False),members={k:dict(name=v,owner=k in admins)
         for k,v in accounts.items()}),0o640,web)
     put(update/"signers","release "+" ".join(Path(config["signer"]).read_text().split()[:2])+"\n",0o600)
     put(update/"host.json",dict(project=name,local=str(local),preflight=config["preflight"]),0o600)

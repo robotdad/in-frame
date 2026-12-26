@@ -10,9 +10,10 @@ Open the app while something is playing. Choose a screen if several are active. 
 - **With a local index** you can search the library and explore filmographies. Guest appearances roll up to the series. The metadata pass never opens a video.
 - **With optional imports** profiles can include short, attributed Wikipedia excerpts, other film and television roles, and reviewed portraits from the films themselves. Photos spanning more than ten release years appear together. Seerr links can be changed or disabled per browser. Requests happen in Seerr.
 - **With reviewed scene data** the current cast reflects recent face matches for that exact media source. Just seen covers the preceding 30 seconds. Appearance times are estimates. Unprocessed titles and other cuts keep their regular cast list.
-- **With an optional [review feed](DATA.md#cast-review-feed)** open **Browse → Review cast** or choose a movie or series from search. Compare scene samples with a cast photo, change the actor, confirm, leave the group unnamed or come back later. Hosted review is limited to owners. Decisions are shared and saved immediately. Applying them to a timeline is a separate offline step.
+- **With [live timelines](DATA.md#live-timelines)** confident matches appear above the full cast. New matches and approvals are picked up on the next playback poll, even while paused. A full preview is optional.
+- **With a [review feed](DATA.md#cast-review-feed)** open **Browse → Review cast** or choose a movie or series from search. Compare scene samples with a cast photo, change the actor, confirm, leave the group unnamed or come back later. Decisions are shared and saved immediately. Hosted review is available to owners or to the entire allowed network if you opt into login-free access.
 
-In Frame sends no playback commands. The app works without models or a GPU. The optional offline worker is experimental and requires human review.
+In Frame sends no playback commands. The app works without models or a GPU. Automatic matches can be wrong. An offline producer supplies the timing and matching data.
 
 ## Run on your computer
 
@@ -43,7 +44,7 @@ python hosted.py --local
 
 Open [the local app](http://127.0.0.1:8764/). Run the scan again and restart the app to refresh the catalog. Override the defaults with `INFRAME_CONFIG` and `INFRAME_DATA`. On Windows use `.venv\Scripts\python.exe` and the same directory under your user profile.
 
-Local mode binds to loopback and has no login. For phones, use [the authenticated installation](deploy/README.md). Keep this on your private network. Every allowed member shares the observer's library view. Setting `household` to true exposes all sessions the observer can see, including device names, positions and recent dialogue, to all allowed members. Only enable it for a trusted household.
+Local mode binds to loopback and has no login. For phones, use [the private network installation](deploy/README.md). Every allowed viewer shares the observer's library view. Setting `household` to true exposes all sessions the observer can see, including device names, positions and recent dialogue, to all viewers. Only enable it for a trusted household.
 
 ## Optional data
 

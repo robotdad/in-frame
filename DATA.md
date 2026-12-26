@@ -39,6 +39,18 @@ Use an isolated worker with authorized source video and locally supplied models.
 
 The match window covers the previous four seconds. Just seen covers the preceding 30 seconds. These are face matches, not scene boundaries. Profiles, photos in a scene, obscured faces and rapid cuts can lead to missing or incorrect matches.
 
+## Live timelines
+
+A compact live timeline can be used without rendering stills or rebuilding a preview. A trusted matcher supplies `jobs/matching/scenes/ITEM.json` in the external data root and a matching cast index. Replace each file atomically. See [the test fixture](test_scenes.py). The first version uses
+
+- `schema` set to 1 and `source` containing `item` (32 lowercase hex digits), `source` (Jellyfin media source ID), `seconds` and byte `size`.
+- `sha256` as the full lowercase source file digest verified by the producer. Preserve the grouping for this exact cut.
+- `auto` mapping confident group numbers to credited person IDs, `review` listing flagged group numbers, and `times` mapping each group to its sorted, unique sample seconds. Group numbers are decimal strings. Omit unknown groups and all vectors.
+
+Use the corresponding review feed below for decisions. The service reads only the active cuts. Each poll joins approved groups by item, digest and group. It ignores pending, unnamed and uncredited groups. An exact source ID and a playback position are required. If provided, a conflicting size or a duration difference over three seconds suppresses the match. Jellyfin playback does not rehash the movie. Reconcile or remove the old timeline when a library file is replaced.
+
+The latest appearance per actor determines the current or recent row. Full credits remain available. Optional cast photos use `jobs/matching/references/PERSON.jpg`. The four-second and thirty-second windows apply to sample timestamps. Reviewed previews take precedence on their registered cut and keep their separately curated labels.
+
 ## Cast review feed
 
 Review is optional. A separate offline matcher must supply a private `jobs/matching/queue-feed.json` beneath the data root. The bundled analysis commands do not produce this feed. Use a trusted producer, transfer only the feed and its referenced JPEGs and replace the feed atomically after the images arrive. Keep identifiers, samples and decisions out of Git and release bundles.
@@ -49,4 +61,4 @@ The top-level object has a `titles` array in display order. Each title contains
 - `cast` mapping lowercase 32-digit hex person IDs to names and `portraits` listing IDs with available `references/PERSON.jpg` files.
 - `cards` containing only flagged groups. Each has `ref` formatted as `ITEM/SOURCE_SHA256/GROUP` with a lowercase hex digest and decimal group, suggested `person` or null, numeric `count`, a list of short `reasons` and `pics`. Each picture has a time in seconds in `time` and a relative `src` like `samples/ITEM/GROUP-INDEX.jpg` or an empty string. Use two examples and optionally a second pair showing a simultaneous conflict. See [the fixture](test_reviews.py).
 
-In local mode the matching folder is writable by default. Set `INFRAME_DECISIONS` to an existing private writable directory to separate decisions from a read-only feed. The hosted installer uses a dedicated volume. The app serializes saves in `decisions.json` mapping each reference to a selected person ID or `skip`. The first decision wins. **Later** leaves no record. Back up decisions and preserve the source and grouping that produced each reference. Never reuse a reference for a new clustering. Validate against the exact cut and cast before consuming decisions in an offline build. The app does not transfer them to a worker or publish a timeline.
+In local mode the matching folder is writable by default. Set `INFRAME_DECISIONS` to an existing private writable directory to separate decisions from a read-only feed. The hosted installer uses a dedicated volume. The app serializes saves in `decisions.json` mapping each reference to a selected person ID or `skip`. The first decision wins. **Later** leaves no record. Back up decisions and preserve the source and grouping that produced each reference. Never reuse a reference for a new clustering. Live timelines use decisions immediately. The app does not transfer them to a worker or rebuild curated previews.

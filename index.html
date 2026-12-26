@@ -108,6 +108,13 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 .captionNote{margin-top:0}#previews{margin-bottom:12px}
 .admin{display:block;padding-top:18px;color:var(--gold);font-size:14px}
 #screen.listing #hero{display:none}
+#screen:not(.listing) #liveMatches{display:none}
+#liveMatches img{object-fit:cover;object-position:center 28%}
+#liveMatches .initials{display:grid;place-items:center;border-radius:50%;width:48px;height:48px;background:#302a21;color:var(--gold)}
+#liveMatches .person div{min-width:0}
+#liveMatches .person small{white-space:nowrap}
+#liveMatches .older{min-height:65px}
+#liveMatches .older img{width:45px;height:45px}
 #screen.listing #movie{font-size:28px;margin-top:8px;opacity:1;color:var(--ink)}
 #screen.listing #device{margin:10px 0 12px}
 #screen.listing #now{border-top:1px solid var(--line);margin-top:12px}
@@ -159,6 +166,7 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 <input type="range" min="0" value="0" id="seek" aria-label="Preview position">
 <span class="time" id="duration"></span>
 </div>
+<div id="liveMatches" hidden></div>
 <div class="bar section"><h2 id="castHeading">In this scene</h2><span id="count"></span></div>
 <div id="now"></div>
 <div id="past"><div class="bar section"><h2>Just seen</h2><span>Last 30 seconds</span></div>
@@ -214,7 +222,7 @@ $('settings').onclick=()=>{
   '<p>Open titles outside your library in Seerr. You choose what to request there.</p>'+
   '<label>Seerr address<input id="address" class="field" type="url" placeholder="https://seerr.example.org" value="'+esc(seerr||site(config.seerrUrl))+'"></label>'+
   '<p id="note"></p><button class="pill" id="save">Save</button></form>'+
-  (config.hosted?'<a class="admin" href="/login?manage=1">Manage account</a>'+(config.owner?'<a class="admin" href="/admin/updates">Updates</a>':'')+'<button id="logout" class="admin">Sign out</button>':''));
+  (config.hosted&&!config.lan?'<a class="admin" href="/login?manage=1">Manage account</a>'+(config.owner?'<a class="admin" href="/admin/updates">Updates</a>':'')+'<button id="logout" class="admin">Sign out</button>':''));
  if($('logout'))$('logout').onclick=async()=>{
   const result=await fetch('/auth/logout',{method:'POST',headers:{'X-House':'1','Content-Type':'application/json'},body:'{}'});
   if(result.ok)location.assign('/login');
@@ -313,7 +321,7 @@ async function cast(row,back){
 const matching=(rows,q)=>rows.filter(r=>(r.title+' '+r.detail).toLowerCase().includes(q.trim().toLowerCase()));
 async function reviewEntry(back,item){
  const entry=$('reviewEntry'),query=$('query');
- if(config.hosted&&!config.owner)return;
+ if(config.hosted&&!config.owner&&!config.lan)return;
  try{
   const rows=(await json('reviews')).filter(t=>!item||t.item===item);
   if(!entry.isConnected||!rows.length)return;
@@ -510,6 +518,27 @@ async function load(film,s){
  $('seek').max=m.duration;
  render(s);run(false);
 }
+function liveMatches(p){
+ const el=$('liveMatches'),scene=p.scene;
+ el.hidden=!scene;
+ if(!scene){el.replaceChildren();el.onclick=null;delete el.dataset.render;return}
+ const rows=[...scene.now,...scene.recent];
+ const section=(title,items,older)=>items.length?
+  '<div class="bar section"><h2>'+title+'</h2><span>'+(older?'Last 30 seconds':items.length)+'</span></div>'+
+  items.map((r,i)=>{
+   const initials=r.name.split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+   const img=picture(r.photo)||'<span class="initials" aria-hidden="true">'+esc(initials)+'</span>';
+   return '<button class="person row'+(older?' older':'')+'" data-match="'+(i+(older?scene.now.length:0))+'">'+
+    img+'<div><b>'+esc(r.role||r.name)+'</b>'+(r.role?'<span>'+esc(r.name)+'</span>':'')+'</div>'+
+    (older?'<small>'+r.age+'s ago</small>':'')+icon('right')+'</button>';
+  }).join(''):'';
+ const html=section('In this scene',scene.now,false)+section('Just seen',scene.recent,true);
+ if(el.dataset.render!==html){el.innerHTML=html;el.dataset.render=html}
+ el.onclick=e=>{
+  const b=e.target.closest('[data-match]');
+  if(b)detail({...rows[b.dataset.match],current:scene.current,title:p.title});
+ };
+}
 function fullCast(p){
  time=p.time;
  $('wait').hidden=true;$('screen').hidden=false;
@@ -520,6 +549,7 @@ function fullCast(p){
  $('subtitle').hidden=!p.subtitle;$('subtitle').textContent=p.subtitle||'';
  $('progress').hidden=!p.duration||p.time==null;
  if(!$('progress').hidden)$('progress').firstElementChild.style.width=Math.min(100,100*p.time/p.duration)+'%';
+ liveMatches(p);
  if(listed===p.program)return;
  window.scrollTo(0,0);
  listed=p.program;

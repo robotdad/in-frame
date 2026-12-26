@@ -5,6 +5,7 @@
   "origin": "https://inframe.example.test",
   "ip": "192.168.50.5",
   "lan": "192.168.50.0/24",
+  "open_lan": false,
   "local": "/srv/in-frame",
   "auth_uid": 21003,
   "web_uid": 21002,
