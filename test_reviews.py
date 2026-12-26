@@ -85,6 +85,18 @@ class Reviews(unittest.TestCase):
         self.assertIsNone(person(candidate(other,2,'approved'))['photo'])
         self.assertIn('look',person(candidate(other,2,'approved')))
 
+    def test_gallery_restricts_sample_paths(self):
+        src=self.title['cards'][0]['pics'][0]['src']
+        good=dict(src=src,method='approved',person=self.person,item=self.key)
+        publish(self.store.feed,dict(titles=[self.title],gallery=[
+            good,dict(good,item='d'*32),dict(good,person='e'*32,method='pending'),
+            dict(good,person='f'*32,src='../secret.jpg')]))
+        stills=self.store.stills()
+        self.assertEqual(list(stills),[(self.person,self.key)])
+        url,method=stills[self.person,self.key]
+        self.assertEqual(method,'approved')
+        self.assertEqual(self.store.get(url)[0],b'jpeg')
+
     def test_stale(self):
         for body in (b'null',b'broken',self.body('wrong'),self.body(self.person)):
             self.assertEqual(self.store.submit(body),400)

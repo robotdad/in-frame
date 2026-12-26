@@ -4,6 +4,10 @@ A quiet phone companion for Jellyfin. Find out who plays a character, see what e
 
 Open the app while something is playing. Choose a screen if several are active. **What did they say?** shows the previous 30 seconds of timed text subtitles. **Browse** searches actors, movies and series, even when nothing is playing. Recently opened searches stay in the current tab until cleared or reloaded.
 
+Open a title for its description, genres and cast in library billing order. Tap a cast member for a short bio and photos alongside their roles. **Through the years** appears when the pictures span more than a decade. A shorter range appears under **From the library**. An episode still uses the episode year. In Review, choosing a person opens **About** below the selection so you can check them before confirming. Metadata and picture availability depend on the library and optional imports.
+
+Optional supplemental credits and portrait references can come from Seerr. Imported image filenames allow the server to fetch missing portraits from TMDB. See [photo sources and privacy](DATA.md#profiles-and-photos). This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 **Review cast** shows a strip of pending scene samples for each title. Open the title to scroll all its pending matches or tap a thumbnail to jump directly to that group. Expand a match and choose **Choose by photo** when images are available. The scene samples stay in view while you scroll or filter by character or actor. Tap a picture to compare it, then **Confirm** to save. Closing the photo picker leaves your choice unchanged. Closing the episode restores the filtered title list.
 
 **Approved** identifies a still from a confirmed group. **Auto match** marks a suggestion from the scanner. **Series** means the picture comes from another episode. **Jellyfin** identifies a general cast portrait. Available pictures depend on the review feed. Animated reviews use character and voice credits with manually approved character pictures when available. The app does not identify voices from audio.

@@ -4,6 +4,25 @@ from filmography import Directory, handle
 from credits import compact
 
 class CreditsTests(unittest.TestCase):
+    def test_billing_guest_order_and_dated_stills(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)/'credits'
+            folder.mkdir()
+            items={'episode':dict(kind='Episode',series='show',year=2015,cast={'guest':['Anna','Guest']}),
+                   'show':dict(kind='Series',title='Show',year=1994,cast={'lead':['Zoe','Lead']}),
+                   'movie':dict(kind='Movie',title='Film',year=2000,cast={'lead':['Zoe','Lead'],'guest':['Anna','Guest']})}
+            (folder/'index.json').write_text(json.dumps(items))
+            directory=Directory(Path(tmp))
+            stills={('lead','episode'):('example.jpg','approved')}
+            for title in ('show','movie'):
+                result=directory.cast(handle(title),stills)
+                self.assertEqual([p['name'] for p in result['people']],['Zoe','Anna'])
+            self.assertEqual(directory.cast(handle('show'),stills)['people'][0]['photo'],'example.jpg')
+            actor=directory.person(handle('lead'),stills)
+            self.assertEqual([r['year'] for r in actor['dated']],[2015])
+            self.assertEqual(actor['photo'],'cast-photo/'+handle('lead'))
+            self.assertEqual(directory.person(handle('lead'))['dated'],[])
+
     def test_optional(self):
         with tempfile.TemporaryDirectory() as tmp:
             d=Directory(Path(tmp))

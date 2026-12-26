@@ -10,6 +10,12 @@ Each index key is a Jellyfin item ID. The compact record contains title, year, k
 
 ### Profiles and photos
 
+Browse preserves cast insertion order. Put the principal credits first. Series credits precede unique episode guests. When a person or title is opened, the server can request the corresponding Jellyfin overview, genres and runtime. The observer credential stays on the server. Missing fields are optional.
+
+A trusted importer may append missing movie credits and supply a per-item `fallback` map keyed by person ID. Each record has a numeric string `provider` for the TMDB person and optional `bio`, `cached` (a separate 32-character hex portrait key) and `image` (a TMDB profile filename). The app prefers stored pictures and otherwise tries Jellyfin. Including an image filename opts into a server-side request to the fixed TMDB image host when local images and Jellyfin are unavailable. Omit it for a fully local image library. The request contains no Jellyfin credentials or scene samples. Do not promote aggregated TV guest credits to series regulars.
+
+An optional top-level `gallery` array in the review feed links dated images to profiles. Each entry supplies `person`, `item`, `src` and `method`. For `approved` and `auto`, the sample path must belong to the item. For `curated`, use a dedicated `references/KEY.jpg`. Publish the images before the feed. Keep pending groups out. The same access rules as Review apply. For television use the episode ID and episode year.
+
 After preparing at least one timeline, run `python credits.py profiles` to look up reviewed actors. This sends their names to English Wikipedia. Matched short excerpts are saved with article titles and revision links in `credits/profiles.json`. The app credits contributors and links to the license. Uncertain matches are skipped. Imports stop contacting Wikipedia on rate limiting.
 
 For combined film and TV credits, optionally supply `seerr` (your trusted HTTPS origin) and `seerrKey` (your own API key) in the **offline importer's** observer file. The import queries Seerr by person ID or name. Keep these credentials off the phone and omit them from the hosted observer. The phone's Seerr link preference is independent. External credits and availability are snapshots, and name matches can be wrong. Check your provider's terms before redistributing data. Back up the previous file to force a full refresh.

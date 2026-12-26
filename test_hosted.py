@@ -17,6 +17,23 @@ class HostedTests(unittest.TestCase):
         headers=[(b'host',host.encode()),*[(b'x-house-user',u.encode()) for u in users],*other]
         return self.app.serve(dict(path='/'+name,method='GET',headers=headers))
 
+    def test_title_metadata_and_fallback_privacy(self):
+        lib=self.app.lib
+        with patch.object(lib,'item',return_value=dict(Overview='A <i>short</i> synopsis',
+                Genres=['Adventure'],RunTimeTicks=6000000000)):
+            self.assertEqual(lib.describe('title'),dict(overview='A short synopsis',genres=['Adventure'],minutes=10))
+        with patch('core.build_opener') as opener:
+            lib.auth={'token':'private'}
+            opener.return_value.open.side_effect=OSError
+            self.assertIsNone(lib.cast_photo('a'*32,'/a.jpg'))
+            calls=opener.return_value.open.call_args_list
+            self.assertEqual(len(calls),2)
+            self.assertIn('private',dict(calls[0].args[0].header_items()).values())
+            self.assertFalse(calls[1].args[0].header_items())
+            self.assertEqual(calls[1].args[0].full_url,'https://image.tmdb.org/t/p/w185/a.jpg')
+            self.assertIsNone(lib.cast_photo('a'*32,'https://other.invalid/1.jpg'))
+            self.assertEqual(len(calls),3)
+
     def test_membership(self):
         self.assertEqual(self.get('')[0],401)
         self.assertEqual(self.get('',('a','b'))[0],401)

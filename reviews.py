@@ -40,6 +40,7 @@ class ReviewStore:
         self.feed=root/'queue-feed.json'
         self.version=None
         self.photos={}
+        self.gallery={}
         self.titles={}
         self.after_save=None
 
@@ -55,7 +56,17 @@ class ReviewStore:
             token=handle(path)
             photos[token]=self.root/path
             return 'reviews/photo/'+token
-        for section in read(self.feed)['titles']:
+        feed=read(self.feed)
+        gallery={}
+        for row in feed.get('gallery',[]):
+            item,pid,src,method=(row.get(k,'') for k in ('item','person','src','method'))
+            if not all(isinstance(v,str) for v in (item,pid,src,method)):continue
+            if not re.fullmatch('[a-f0-9]{32}',item) or not re.fullmatch('[a-f0-9]{32}',pid):continue
+            if method not in ('approved','auto','curated'):continue
+            if not src.startswith('references/' if method=='curated' else f'samples/{item}/'):continue
+            url=photo(src)
+            if url:gallery[pid,item]=(url,method)
+        for section in feed['titles']:
             key=section['key']
             people={handle(pid):pid for pid in section['cast']}
             animation=section.get('animation') is True
@@ -89,7 +100,15 @@ class ReviewStore:
             summary=dict(id=token,title=section['title'],detail=section['detail'],item=section['item'],
                          animation=animation)
             titles[token]=(summary,cards,cast,people)
-        self.titles,self.photos,self.version=titles,photos,version
+        self.titles,self.photos,self.gallery,self.version=titles,photos,gallery,version
+
+    def stills(self):
+        if not self.feed.is_file():return {}
+        try:
+            with _lock:
+                self.refresh()
+                return self.gallery
+        except (OSError,ValueError,TypeError,KeyError):return {}
 
     def get(self,path):
         if not self.feed.is_file() or not self.destination.is_dir():return None

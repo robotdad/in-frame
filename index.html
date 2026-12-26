@@ -70,7 +70,7 @@ header .logo{gap:7px;white-space:nowrap;font-size:clamp(21px,6vw,27px)}
 .choice small{font-size:14px}
 .choice svg{color:var(--gold)}
 .bio{gap:15px;margin-bottom:14px}
-.bio img{width:76px;height:76px;border-radius:50%}
+.bio img{width:76px;height:76px;border-radius:50%;object-fit:cover;flex:none}
 .bio h3{margin:0 0 4px}
 .bio small,.entry small{display:block;margin-top:3px;font-size:13px}
 .intro{color:#ceced2;margin:8px 0;font-size:14px}
@@ -185,6 +185,22 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 .approve{grid-column:span 2;background:var(--gold);color:#171717;font-size:16px}
 .reviewActions button:disabled{opacity:.45}
 .reviewStatus{color:#b2e5c7;margin:14px 0;text-align:center;font-size:14px}
+#sheet.browsing{inset:0;width:min(100%,600px);height:100dvh;max-height:100dvh;margin:0 auto;border:0;border-radius:0;background:#121317;padding-top:0;overscroll-behavior:contain}
+#sheet.browsing::backdrop{background:#0c0d10}
+#sheet.browsing>.line{top:0;padding:calc(10px + env(safe-area-inset-top)) 0 11px;margin:0;background:#121317}
+#sheet.browsing .line h2{letter-spacing:.02em;font-size:17px;text-transform:none}
+#sheet.browsing .field{font-size:16px}
+#sheet.browsing .reviewLink{margin-bottom:12px}
+.synopsis{font-size:15px;color:#d5d5db;margin:12px 0}
+.aboutPick{margin:0 0 14px;padding:0 12px;border:1px solid #33353e;border-radius:14px}
+.aboutPick summary{font-size:15px;overflow-wrap:anywhere}
+.aboutPick .bio{margin-top:4px}
+.aboutPick .era{flex-basis:39%}
+.aboutPick .eras{padding-bottom:12px}
+img[data-thumb]{background:#292a2f}
+.entry .noPhoto,.bio .noPhoto{display:grid;place-items:center;border-radius:10px;width:48px;height:48px;background:#302a21;color:var(--gold);flex:none}
+.entry img{flex:none}
+.era small{display:block;margin-top:4px}
 </style>
 <main>
 <header><div class="row logo"><svg viewBox="0 0 28 28"><path d="M2 9V5Q2 2 5 2H9 M19 2H23Q26 2 26 5V9 M26 19V23Q26 26 23 26H19 M9 26H5Q2 26 2 23V19"/><circle cx="14" cy="11" r="3.6"/><path d="M7.5 21Q14 13 20.5 21"/></svg>In Frame</div>
@@ -234,6 +250,7 @@ $('jump').innerHTML='Next scene '+icon('skip');
 let generation=0;
 function show(title,html,back){
  generation++;
+ $('sheet').classList.toggle('browsing',title==='Cast'||title==='Review cast'||title==='Cast details'||title.startsWith('Search '));
  reviewReturn=null;
  $('close').setAttribute('aria-label','Close');
  $('back').hidden=!back;$('back').onclick=back||null;
@@ -283,7 +300,68 @@ $('settings').onclick=()=>{
   $('sheet').close();
  };
 };
-const picture=src=>src?'<img src="'+esc(src)+'" alt="">':'';
+// Keep the review overview below the household proxy's burst limits, even when
+// native lazy loading would start hundreds of requests in one scroll.
+const visiblePhotos=new Set();
+let fetching=0,pumpTimer=0;
+function schedulePhotos(){
+ if(!pumpTimer&&visiblePhotos.size&&fetching<4)pumpTimer=setTimeout(nextPhoto,50);
+}
+function nextPhoto(){
+ pumpTimer=0;
+ for(const img of visiblePhotos){
+  visiblePhotos.delete(img);
+  if(!img.isConnected||!img.getClientRects().length)continue;
+  photoObserver.unobserve(img);
+  fetching++;
+  const finish=()=>{
+   delete img.endRequest;
+   img.removeEventListener('load',finish);img.removeEventListener('error',finish);
+   fetching--;schedulePhotos();
+  };
+  img.endRequest=finish;
+  img.addEventListener('load',finish);img.addEventListener('error',finish);
+  img.src=img.dataset.thumb;
+  break;
+ }
+ schedulePhotos();
+}
+const photoObserver=new IntersectionObserver(entries=>{
+ for(const e of entries){
+  if(e.isIntersecting)visiblePhotos.add(e.target);
+  else visiblePhotos.delete(e.target);
+ }
+ schedulePhotos();
+},{rootMargin:'75px'});
+new MutationObserver(changes=>{
+ for(const change of changes)for(const node of change.removedNodes){
+  if(node.nodeType!==1||node.isConnected)continue;
+  for(const img of [node,...node.querySelectorAll('img[data-thumb]')]){
+   photoObserver.unobserve(img);visiblePhotos.delete(img);
+  }
+ }
+ for(const change of changes)for(const node of change.addedNodes){
+  if(node.nodeType!==1)continue;
+  if(node.matches('img[data-thumb]'))photoObserver.observe(node);
+  for(const img of node.querySelectorAll('img[data-thumb]'))photoObserver.observe(img);
+ }
+}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('error',e=>{
+ const img=e.target;
+ if(!img.matches?.('img[data-thumb]'))return;
+ const tries=Number(img.dataset.tries||0);
+ if(tries<2&&!img.dataset.thumb.startsWith('cast-photo/')){
+  img.endRequest?.();
+  e.stopImmediatePropagation();
+  img.dataset.tries=String(tries+1);
+  setTimeout(()=>{if(img.isConnected)photoObserver.observe(img)},500*(tries+1));
+ }else if(img.closest('.entry,.bio')){
+  const placeholder=document.createElement('span');placeholder.className='noPhoto';
+  placeholder.textContent=img.closest('.entry,.bio').querySelector('b,h3')?.textContent.trim().slice(0,1)||'–';
+  img.replaceWith(placeholder);
+ }
+},true);
+const picture=src=>src?'<img data-thumb="'+esc(src)+'" alt="">':'';
 const label=r=>[r.kind==='tv'?'TV':'Movie',r.year,r.role].filter(Boolean).join(' · ');
 const copy=(name,detail)=>'<div><b>'+esc(name)+'</b><small>'+esc(detail)+'</small></div>';
 const external=(url,text,cls='')=>'<a class="'+cls+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+text+'</a>';
@@ -325,9 +403,15 @@ function filters(id,rows){
 }
 function eras(rows){
  const photos=rows.filter(r=>r.photo&&r.year).sort((a,b)=>a.year-b.year);
- if(photos.length<2||photos.at(-1).year-photos[0].year<=10)return '';
- return '<h2 class="heading">Through the years</h2><div class="eras">'+photos.map(r=>
-  '<div class="era">'+picture(r.photo)+'<b>'+esc(r.year)+'</b>'+esc(r.title)+'</div>').join('')+'</div>';
+ if(!photos.length)return '';
+ const heading=photos.at(-1).year-photos[0].year>10?'Through the years':'From the library';
+ return '<h2 class="heading">'+heading+'</h2><div class="eras">'+photos.map(r=>
+  '<div class="era">'+picture(r.photo)+'<b>'+esc(r.year)+'</b>'+esc(r.title)+(r.method==='auto'?'<small>Auto match</small>':'')+'</div>').join('')+'</div>';
+}
+function profile(data,p){
+ const bio=data.wiki?about(data.wiki):data.bio?'<p class="intro">'+esc(data.bio)+'</p><div class="source">'+esc(data.bioSource||'Jellyfin')+'</div>':'';
+ return '<div class="row bio">'+picture(data.photo||p.photo)+'<div><h3>'+esc(data.name||p.name)+'</h3>'+
+  esc(p.role)+'<small>'+esc(p.title)+'</small></div></div>'+bio+eras(data.dated||data.local);
 }
 async function detail(p,back){
  const hero='<div class="row bio">'+picture(p.photo)+'<div><h3>'+esc(p.name)+'</h3>'+esc(p.role)+'<small>'+esc(p.title)+'</small></div></div>';
@@ -340,7 +424,7 @@ async function detail(p,back){
   const data=await json('person/'+p.profile);
   if(request!==generation||!$('sheet').open)return;
   const local=data.local.filter(r=>r.item!==p.current);
-  show('Cast details',hero+about(data.wiki)+eras(data.local)+credits(heading,local)+credits('Beyond the library',data.more,true)+
+  show('Cast details',profile(data,p)+credits(heading,local)+credits('Beyond the library',data.more,true)+
    (!local.length&&!data.more.length?'<p>No other linked credits.</p>':''),back);
   filters('local',local);filters('away',data.more);
  }catch{if(request===generation&&$('sheet').open)fallback()}
@@ -354,12 +438,14 @@ function choices(rows,open){
  $('results').onclick=e=>{const b=e.target.closest('button');if(b)open(rows[b.dataset.result])};
 }
 async function cast(row,back){
- show('Cast','<h3>'+esc(row.title)+'</h3><p>'+esc(label(row))+'</p><div id="reviewEntry"></div><div id="results"></div>',back);
+ show('Cast','<h3>'+esc(row.title)+'</h3><p id="facts">'+esc(label(row))+'</p><div id="reviewEntry"></div><div id="synopsis"></div><h2 class="heading">Cast</h2><div id="results"></div>',back);
  reviewEntry(()=>cast(row,back),row.item);
  const request=generation;
  try{
   const data=await json('cast/'+row.item);
   if(request!==generation)return;
+  $('facts').textContent=[label(row),data.minutes?data.minutes+' min':'',...(data.genres||[])].filter(Boolean).join(' · ');
+  if(data.overview){$('synopsis').className='synopsis';$('synopsis').textContent=data.overview}
   choices(data.people,p=>detail({...p,title:row.title,current:row.item},()=>cast(row,back)));
  }catch{if(request===generation)$('results').textContent='Unable to load cast.'}
 }
@@ -396,7 +482,7 @@ async function reviewList(back,item,q,position=0){
     '<span class="reviewCount">'+r.count+'</span>'+icon('right')+'</button>'+
     '<div class="reviewStrip">'+(r.examples||[]).map((ex,j)=>
      '<button data-review="'+i+'" data-example="'+j+'" aria-label="'+esc('Review '+r.title+', sample '+(j+1))+'">'+
-     (ex.src?'<img loading="lazy" alt="" src="'+esc(ex.src)+'">':(j+1))+'</button>').join('')+'</div>').join('')||
+     (ex.src?picture(ex.src):(j+1))+'</button>').join('')+'</div>').join('')||
     (rows.length?'No matching titles.':'All caught up.');
    list.onclick=e=>{
     const b=e.target.closest('[data-review]');
@@ -436,14 +522,14 @@ function pickByPhoto(cast,card,current,figure,choose){
   const origin=button.querySelector('.origin'),tile=button.querySelector('.tile');
   function picture(look){
    const src=look?.src||p.photo;
-   origin.textContent=look?(look.method==='approved'?'Approved':'Auto match')+(look.otherEpisode?' · Series':''):src?'Jellyfin':'';
+   origin.textContent=look?(look.method==='approved'?'Approved':'Auto match')+(look.otherEpisode?' · Series':''):src?(src.startsWith('cast-photo/')?'Portrait':'Jellyfin'):'';
    origin.classList.toggle('approved',look?.method==='approved');
    function missing(){tile.innerHTML='<span class="missing">No photo</span>';origin.textContent=''}
    if(!src){missing();return}
    const img=new Image();
-   img.loading='lazy';img.alt='';
+   img.alt='';
    img.onerror=()=>look&&p.photo?picture(null):missing();
-   img.src=src;tile.replaceChildren(img);
+   img.dataset.thumb=src;tile.replaceChildren(img);
   }
   picture(p.look);
   button.onclick=()=>{panel.close();choose(p)};
@@ -467,9 +553,10 @@ async function reviewTitle(row,back,selected){
  catch{if(active())$('content').textContent='Queue changed or unavailable. Go back to refresh.';return}
  if(!active())return;
  const credit=p=>p.role?p.role+' — '+p.name:p.name;
- const cards=data.cards,cast=data.cast.sort((a,b)=>credit(a).localeCompare(credit(b)));
+ const cards=data.cards,cast=data.cast;
+ if(!data.animation)for(const p of cast)if(!p.photo)p.photo='cast-photo/'+p.id;
  const remaining=new Set(cards.map(c=>c.id));
- const figure=(src,label)=>'<figure>'+(src?'<img loading="lazy" src="'+esc(src)+'" alt="">':'<span class="missing">No photo</span>')+'<figcaption>'+esc(label)+'</figcaption></figure>';
+ const figure=(src,label)=>'<figure>'+(src?picture(src):'<span class="missing">No photo</span>')+'<figcaption>'+esc(label)+'</figcaption></figure>';
  $('content').innerHTML='<h3>'+esc(data.title)+'</h3><p class="reviewMeta" id="remaining"></p>'+
   '<div id="groups"></div><button id="moreReviews" class="pill">Back to titles</button>';
  $('moreReviews').onclick=back;
@@ -517,8 +604,19 @@ async function reviewTitle(row,back,selected){
     '<select class="field" id="credit'+i+'"><option value="">Choose a cast member</option>'+
     cast.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===c.person?'selected':'')+'>'+esc(credit(p))+'</option>').join('')+'</select>'+
     '<p class="roleDetail"></p><div class="reviewActions"><button class="pill approve">Confirm</button>'+
-    '<button class="pill unnamed">Leave unnamed</button><button class="pill later">Later</button></div>';
+    '<button class="pill unnamed">Leave unnamed</button><button class="pill later">Later</button></div>'+
+    '<details class="aboutPick" hidden><summary></summary><div class="actorInfo"></div></details>';
    const select=editor.querySelector('select'),confirm=editor.querySelector('.approve');
+   const aboutPick=editor.querySelector('.aboutPick'),info=editor.querySelector('.actorInfo');
+   aboutPick.ontoggle=async()=>{
+    const person=byId.get(select.value);
+    if(!aboutPick.open||!person||info.childElementCount)return;
+    info.textContent='Loading…';
+    try{
+     const data=await json('person/'+person.id);
+     if(info.isConnected&&select.value===person.id)info.innerHTML=profile(data,{...person,title:row.title});
+    }catch{if(select.value===person.id)info.textContent='Profile unavailable.'}
+   };
    const browse=cast.some(p=>p.look||p.photo)?document.createElement('button'):null;
    if(browse){
     select.hidden=true;
@@ -527,18 +625,24 @@ async function reviewTitle(row,back,selected){
     browse.setAttribute('aria-haspopup','dialog');
     select.after(browse);
     browse.onclick=()=>pickByPhoto(cast,c,select.value,figure,p=>{
-     select.value=p.id;select.onchange();
+     select.value=p.id;select.onchange();aboutPick.open=true;
      group.scrollIntoView({block:'start'});
     });
    }
    select.onchange=()=>{
     const person=byId.get(select.value);
+    aboutPick.hidden=!person;
+    if(aboutPick.dataset.id!==select.value){
+     aboutPick.open=false;info.textContent='';aboutPick.dataset.id=select.value;
+     aboutPick.querySelector('summary').textContent=person?'About '+person.name:'';
+    }
     if(browse)browse.innerHTML='Choose by photo'+icon('right');
     if(portrait)portrait.innerHTML=castImage(shown=person,figure);
     editor.querySelector('.roleDetail').textContent=person?credit(person):'';
     confirm.disabled=!person||!c.pics.some(p=>p.src);
     confirm.textContent=person?'Confirm '+person.name:'Confirm';
    };
+   select.addEventListener('change',()=>{if(select.value)aboutPick.open=true});
    editor.querySelector('.later').onclick=()=>{
     expand(false);
     const next=group.nextElementSibling;

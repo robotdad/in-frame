@@ -48,6 +48,8 @@ class Library:
         self.active={}
         self.dialogue={}
         self.metadata=lru_cache(maxsize=12)(self.subtitle_metadata)
+        self.description=lru_cache(maxsize=256)(self.describe)
+        self.portrait=lru_cache(maxsize=256)(self.cast_photo)
         self.until=0
         self.keys=set()
         self.credit_lock=threading.Lock()
@@ -99,6 +101,40 @@ class Library:
             if data.get('Id')==ident:return data
         except (ValueError,OSError):pass
         return {}
+
+    def describe(self,ident):
+        item=self.item(ident)
+        text=re.sub(r'<[^>]*>',' ',item.get('Overview') or '')
+        text=' '.join(text.split())
+        if len(text)>520:text=text[:517].rsplit(' ',1)[0]+'…'
+        ticks=item.get('RunTimeTicks')
+        return dict(overview=text,genres=(item.get('Genres') or [])[:4],
+                    minutes=round(ticks/600000000) if isinstance(ticks,(float,int)) and ticks>0 else None)
+
+    def cast_photo(self,pid,image,cached=''):
+        if not re.fullmatch(r'[a-f0-9]{32}',pid):return None
+        for key in (pid,cached):
+            if not re.fullmatch(r'[a-f0-9]{32}',key):continue
+            file=DATA/'jobs'/'matching'/'references'/(key+'.jpg')
+            try:
+                if file.is_file() and file.resolve().is_relative_to(DATA.resolve()):
+                    return file.read_bytes(),'image/jpeg','private, max-age=600'
+            except OSError:pass
+        urls=[]
+        if self.auth:
+            urls.append(Request(BASE+'/Items/'+pid+'/Images/Primary?maxWidth=240&maxHeight=320&format=Jpg',
+                                headers={'X-Emby-Token':self.auth['token']}))
+        # Only use a fixed provider origin and an indexed filename. No credentials or scene data.
+        if re.fullmatch(r'/[A-Za-z0-9_-]+\.jpg',image):
+            urls.append(Request('https://image.tmdb.org/t/p/w185'+image))
+        for request in urls:
+            try:
+                with build_opener(ProxyHandler({}),NoRedirect()).open(request,timeout=4) as response:
+                    raw=response.read(2_000_001)
+                if len(raw)<=2_000_000 and raw.startswith(b'\xff\xd8') and raw.endswith(b'\xff\xd9'):
+                    return raw,'image/jpeg','private, max-age=600'
+            except OSError:continue
+        return None
 
     def playing_cast(self,token):
         with self.lock:
@@ -191,9 +227,32 @@ def resource(lib,name,settings=None):
         return lib.reviews.get(name)
     elif name.startswith('search?q='):
         body=json.dumps(lib.directory.search(unquote_plus(name[9:409]))).encode()
+    elif re.fullmatch(r'cast-photo/[a-f0-9]{20}',name):
+        directory=lib.directory
+        pid=directory.person_ids.get(name.split('/')[1])
+        if not pid:return None
+        extra=directory.fallback.get(pid,{})
+        return lib.portrait(pid,extra.get('image',''),extra.get('cached',''))
     elif re.fullmatch(r'(person|cast|playing)/[a-f0-9]{20}',name):
         route,token=name.split('/')
-        result={'person':lib.directory.person,'cast':lib.directory.cast,'playing':lib.playing_cast}[route](token)
+        directory=lib.directory
+        if route=='playing':result=lib.playing_cast(token)
+        else:
+            allowed=not settings or not settings.get('hosted') or settings.get('owner') or settings.get('lan')
+            stills=lib.reviews.stills() if allowed else {}
+            if route=='cast':
+                result=directory.cast(token,stills)
+                if result:
+                    ident=directory.title_ids[token]
+                    result.update(lib.description(ident))
+            else:
+                result=directory.person(token,stills)
+                if result:
+                    pid=directory.person_ids[token]
+                    result['bio']=lib.description(pid)['overview']
+                    if not result['bio'] and directory.fallback.get(pid,{}).get('bio'):
+                        result['bio']=directory.fallback[pid]['bio'][:520]
+                        result['bioSource']='TMDB via Seerr'
         if result is None:
             return None
         body=json.dumps(result).encode()

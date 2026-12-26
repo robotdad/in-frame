@@ -26,16 +26,20 @@ class Directory:
         self.films={}
         self.names={}
         self.person_ids={}
+        self.fallback={}
+        self.billing=defaultdict(dict)
         self.roles=defaultdict(dict)
         self.by_provider={}
         self.by_title={}
         self.parents={}
+        self.episodes=defaultdict(list)
         self.images={}
         self.photos={}
         self.labels={}
         for ident,i in items.items():
             if i['kind']=='Episode':
                 self.parents[ident]=i.get('series')
+                self.episodes[i.get('series')].append(ident)
                 continue
             kind='movie' if i['kind']=='Movie' else 'tv'
             self.films[ident]=dict(title=i['title'],year=i.get('year'),kind=kind)
@@ -44,11 +48,16 @@ class Directory:
                 self.by_provider[kind,str(i['tmdb'])]=ident
             else:
                 self.by_title[kind,key(i['title']),i.get('year')]=ident
+        self.title_ids={handle(ident):ident for ident in self.films}
         # Prefer the series role to a guest role. Keep each series once.
         for ident in sorted(items,key=lambda k:k in self.parents):
             parent=self.parents.get(ident,ident)
             if parent not in self.films:continue
             for pid,(name,role) in items[ident]['cast'].items():
+                self.billing[parent].setdefault(pid,None)
+                extra=items[ident].get('fallback',{}).get(pid)
+                if extra and extra.get('provider','').isdigit():
+                    self.fallback.setdefault(pid,{}).update({k:v for k,v in extra.items() if isinstance(v,str) and v})
                 self.names[pid]=name
                 if not self.roles[pid].get(parent):
                     self.roles[pid][parent]=role
@@ -146,15 +155,24 @@ class Directory:
                 results.append((rank(label),dict(**self.films[ident],item=handle(ident))))
         return [row for _,row in sorted(results,key=lambda r:r[0])[:30]]
 
-    def cast(self,token):
-        ident=next((i for i in self.films if handle(i)==token),None)
+    def still(self,pid,ident,stills):
+        if (pid,ident) in stills:return stills[pid,ident]
+        if (pid,ident) in self.photos:return self.photos[pid,ident],None
+        if not stills:return None,None
+        choices=(stills[pid,k] for k in self.episodes.get(ident,()) if (pid,k) in stills)
+        return max(choices,key=lambda p:p[1]=='approved',default=(None,None))
+
+    def cast(self,token,stills=None):
+        ident=self.title_ids.get(token)
         if not ident:return None
-        rows=[dict(name=self.names[pid],role=roles[ident],profile=handle(pid),
-                   photo=self.photos.get((pid,ident))) for pid,roles in self.roles.items() if ident in roles]
-        rows.sort(key=lambda r:(not r['photo'],not r['role'],r['name']))
+        rows=[]
+        for pid in self.billing[ident]:
+            photo,method=self.still(pid,ident,stills or {})
+            rows.append(dict(name=self.names[pid],role=self.roles[pid][ident],profile=handle(pid),
+                             photo=photo or 'cast-photo/'+handle(pid),method=method))
         return dict(**self.films[ident],people=rows)
 
-    def person(self,token):
+    def person(self,token,stills=None):
         pid=self.person_ids.get(token)
         if not pid:return None
         info=self.profiles.get(pid,{})
@@ -175,4 +193,20 @@ class Directory:
             local.setdefault(ident,roles[ident])
         films=[dict(**self.films[i],role=role,item=handle(i),photo=self.photos.get((pid,i)))
                for i,role in local.items()]
-        return dict(name=self.names[pid],local=films,more=more,wiki=info.get('wiki'))
+        dated=[]
+        for film,i in zip(films,local):
+            film['photo'],film['method']=self.still(pid,i,stills or {})
+            if not film['photo']:continue
+            if film['kind']=='movie' or (pid,i) in self.photos:
+                dated.append(film)
+            else:
+                years={}
+                for ep in self.episodes[i]:
+                    year=self.items[ep].get('year')
+                    if not year or (pid,ep) not in (stills or {}):continue
+                    url,method=stills[pid,ep]
+                    if year not in years or method=='approved':
+                        years[year]=dict(film,year=year,photo=url,method=method)
+                dated.extend(years.values())
+        return dict(name=self.names[pid],local=films,more=more,wiki=info.get('wiki'),
+                    dated=dated,photo='cast-photo/'+token)

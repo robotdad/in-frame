@@ -1,7 +1,7 @@
-# In Frame v0.1.0-preview.5
+# In Frame v0.1.0-preview.6
 
-Open a pending match in **Review cast** and tap **Choose by photo**. The scene samples stay visible while you scroll the cast or filter by character or actor. Tap a picture to compare it. Only **Confirm** saves the cast choice.
+Browse fills the phone screen. Open a film or series for a synopsis, genres, running time when available, and a cast list in the order supplied by the library. Series regulars come before episode guests.
 
-The picker distinguishes approved stills, automatic matches and Jellyfin portraits. **Series** marks a picture from another episode. Animated titles can show manually approved character samples. They never use actor portraits to identify a drawing.
+Browse and Review share actor portraits, short biographies and dated appearances. In Review, choose someone to open their profile without losing your place. Only **Confirm** saves the choice. Automatic examples are labeled in the photo timeline.
 
-Show-specific pictures require the optional stills in the review feed. Existing feeds and decisions remain compatible. The release contains no library data and makes no automatic approvals.
+Review loads nearby images in small batches and retries temporary failures. Optional gallery entries and supplemental cast images come from your private data. The release contains no media, credentials or library records.
