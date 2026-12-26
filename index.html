@@ -125,6 +125,25 @@ dialog .line{position:sticky;top:-19px;background:#191a1e;z-index:1;padding:9px 
 .groupToggle[aria-expanded=true]{padding-bottom:0}
 .editor{padding-bottom:18px}
 .editor select{max-width:100%;text-overflow:ellipsis}
+.pickCast{display:flex;align-items:center;justify-content:space-between;gap:10px;height:auto;min-height:51px;padding:10px 12px;text-align:left;cursor:pointer}
+.pickCast svg{flex:none;width:17px;color:var(--gold)}
+.photoPicker{padding-top:0;overflow:auto;overscroll-behavior:contain}
+.pickerHead{position:sticky;top:0;background:#191a1e;z-index:1;padding:12px 0;border-bottom:1px solid #36373b}
+.pickerHead .line{position:static;padding:0;margin:0}
+.pickerHead .reviewGrid{display:flex;justify-content:center;margin:2px auto 0}
+.pickerHead figure{width:min(24vw,12dvh,100px)}
+.pickerHead input{margin:9px 0 0;height:41px;font-size:16px}
+.photoChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 10px;margin-top:14px}
+.photoChoice{text-align:left;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;line-height:1.25}
+.photoChoice .tile{width:100%}
+.photoChoice img,.photoChoice .missing{width:100%;aspect-ratio:1;display:grid;place-items:center;object-fit:cover;background:#292a2f;border-radius:11px;margin-bottom:2px;font-size:12px}
+.photoChoice b{font-size:14px;letter-spacing:0}
+.photoChoice small{font-size:13px;color:#c7c7cb}
+.photoChoice .origin{font-size:11px;color:var(--muted)}
+.photoChoice .approved{color:#9ceabf}
+.photoChoice[aria-pressed=true] img,.photoChoice[aria-pressed=true] .missing{outline:2px solid var(--gold);outline-offset:1px}
+.photoChoice[aria-pressed=true] b{color:var(--gold)}
+@media(max-width:350px){.photoChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pendingGroup .reviewGrid.pair{max-width:270px;margin:12px auto}
 .reviewStatus:empty{display:none}
 .admin{display:block;padding-top:18px;color:var(--gold);font-size:14px}
@@ -390,6 +409,54 @@ async function reviewList(back,item,q,position=0){
   if(list.isConnected)$('sheet').scrollTop=position;
  }catch{list.textContent='Unable to load reviews. Go back to try again.'}
 }
+function castImage(person,figure){
+ const look=person?.look;
+ return look?figure(look.src,(look.method==='approved'?'Approved':'Auto match')+(look.otherEpisode?' · Series':'')):figure(person?.photo,'Cast photo');
+}
+function pickByPhoto(cast,card,current,figure,choose){
+ const panel=document.createElement('dialog');
+ panel.className='photoPicker';
+ panel.setAttribute('aria-label','Choose a cast member');
+ panel.innerHTML='<div class="pickerHead"><div class="line"><h2>Choose a cast member</h2>'+
+  '<button class="close" aria-label="Cancel">'+icon('close')+'</button></div>'+
+  '<div class="reviewGrid">'+card.pics.slice(0,2).map(p=>figure(p.src,stamp(p.time))).join('')+'</div>'+
+  '<input type="search" class="field" aria-label="Filter cast" placeholder="Character or actor"></div>'+
+  '<div class="photoChoices"></div><p hidden>No matching cast members.</p>';
+ document.body.append(panel);
+ panel.onclose=()=>panel.remove();
+ panel.querySelector('.close').onclick=()=>panel.close();
+ const grid=panel.querySelector('.photoChoices'),filter=panel.querySelector('input');
+ const rank=p=>p.id===current?0:p.look?.method==='approved'?1:p.look?2:p.photo?3:4;
+ for(const p of [...cast].sort((a,b)=>rank(a)-rank(b))){
+  const button=document.createElement('button');
+  button.className='photoChoice';
+  button.setAttribute('aria-pressed',String(p.id===current));
+  button.innerHTML='<span class="tile"></span><b>'+esc(p.role||p.name)+'</b>'+
+   (p.role?'<small>'+esc(p.name)+'</small>':'')+'<small class="origin"></small>';
+  const origin=button.querySelector('.origin'),tile=button.querySelector('.tile');
+  function picture(look){
+   const src=look?.src||p.photo;
+   origin.textContent=look?(look.method==='approved'?'Approved':'Auto match')+(look.otherEpisode?' · Series':''):src?'Jellyfin':'';
+   origin.classList.toggle('approved',look?.method==='approved');
+   function missing(){tile.innerHTML='<span class="missing">No photo</span>';origin.textContent=''}
+   if(!src){missing();return}
+   const img=new Image();
+   img.loading='lazy';img.alt='';
+   img.onerror=()=>look&&p.photo?picture(null):missing();
+   img.src=src;tile.replaceChildren(img);
+  }
+  picture(p.look);
+  button.onclick=()=>{panel.close();choose(p)};
+  grid.append(button);
+ }
+ filter.oninput=()=>{
+  const term=filter.value.trim().toLowerCase();
+  for(const b of grid.children)b.hidden=!b.textContent.toLowerCase().includes(term);
+  panel.querySelector('p').hidden=!!grid.querySelector('button:not([hidden])');
+  panel.scrollTop=0;
+ };
+ panel.showModal();
+}
 async function reviewTitle(row,back,selected){
  show('Review cast','<p>Loading…</p>',back);
  reviewReturn=back;
@@ -420,16 +487,23 @@ async function reviewTitle(row,back,selected){
   group.innerHTML='<button type="button" class="groupToggle" aria-expanded="false" aria-controls="editor'+i+'">'+
    '<span class="groupLine"><b>Match '+(i+1)+'</b><small>'+c.count+(c.count===1?' sighting':' sightings')+'</small></span>'+
    '<span class="reviewGrid'+(data.animation?' pair':'')+'">'+c.pics.slice(0,2).map(p=>figure(p.src,stamp(p.time))).join('')+
-   (data.animation?'':'<span class="portrait">'+figure(suggested?.photo,'Cast photo')+'</span>')+'</span>'+
+   (data.animation?'':'<span class="portrait">'+castImage(suggested,figure)+'</span>')+'</span>'+
    '<span class="groupLine prompt"><span>'+esc(caption)+'</span>'+icon('right')+'</span></button>'+
    '<div id="editor'+i+'" class="editor" hidden></div><p class="reviewStatus" role="status"></p>';
   $('groups').appendChild(group);
   const toggle=group.querySelector('.groupToggle'),editor=group.querySelector('.editor'),note=group.querySelector('.reviewStatus');
+  const portrait=group.querySelector('.portrait');
+  let shown=suggested;
+  if(portrait)portrait.addEventListener('error',e=>{
+   const src=e.target.getAttribute('src');
+   if(!portrait.contains(e.target))return;
+   portrait.innerHTML=src===shown?.look?.src&&shown.photo?figure(shown.photo,'Jellyfin'):figure(null,'Cast photo');
+  },true);
   function expand(open){
    if(open&&!editor.childElementCount)buildEditor();
    toggle.setAttribute('aria-expanded',String(open));
    editor.hidden=!open;
-   if(!open&&!data.animation)group.querySelector('.portrait').innerHTML=figure(suggested?.photo,'Cast photo');
+   if(!open&&portrait)portrait.innerHTML=castImage(shown=suggested,figure);
    if(open)editor.querySelector('select').onchange();
   }
   toggle.onclick=()=>expand(editor.hidden);
@@ -445,9 +519,22 @@ async function reviewTitle(row,back,selected){
     '<p class="roleDetail"></p><div class="reviewActions"><button class="pill approve">Confirm</button>'+
     '<button class="pill unnamed">Leave unnamed</button><button class="pill later">Later</button></div>';
    const select=editor.querySelector('select'),confirm=editor.querySelector('.approve');
+   const browse=cast.some(p=>p.look||p.photo)?document.createElement('button'):null;
+   if(browse){
+    select.hidden=true;
+    editor.querySelector('label').hidden=true;
+    browse.className='field pickCast';
+    browse.setAttribute('aria-haspopup','dialog');
+    select.after(browse);
+    browse.onclick=()=>pickByPhoto(cast,c,select.value,figure,p=>{
+     select.value=p.id;select.onchange();
+     group.scrollIntoView({block:'start'});
+    });
+   }
    select.onchange=()=>{
     const person=byId.get(select.value);
-    if(!data.animation)group.querySelector('.portrait').innerHTML=figure(person?.photo,'Cast photo');
+    if(browse)browse.innerHTML='Choose by photo'+icon('right');
+    if(portrait)portrait.innerHTML=castImage(shown=person,figure);
     editor.querySelector('.roleDetail').textContent=person?credit(person):'';
     confirm.disabled=!person||!c.pics.some(p=>p.src);
     confirm.textContent=person?'Confirm '+person.name:'Confirm';

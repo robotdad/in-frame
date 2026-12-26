@@ -63,6 +63,19 @@ class ReviewStore:
             cast=[dict(id=token,name=section['cast'][pid],role=roles.get(pid,''),
                        photo=photo('references/'+pid+'.jpg')
                        if not animation and pid in section['portraits'] else None) for token,pid in people.items()]
+            looks=section.get('looks') or {}
+            pending_refs={card['ref'] for card in section['cards']}
+            for person in cast:
+                look=looks.get(people[person['id']]) if isinstance(looks,dict) else None
+                if not isinstance(look,dict):continue
+                ref,src,method=look.get('ref'),look.get('src'),look.get('method')
+                if method not in ('approved','auto') or (animation and method!='approved'):continue
+                if not isinstance(ref,str) or not re.fullmatch(r'[a-f0-9]{32}/[a-f0-9]{64}/[0-9]+',ref):continue
+                source,_,group=ref.split('/')
+                if not isinstance(src,str) or not src.startswith(f'samples/{source}/{group}-'):continue
+                if ref in pending_refs:continue
+                url=photo(src)
+                if url:person['look']=dict(src=url,method=method,otherEpisode=source!=key)
             cards={}
             for row in section['cards']:
                 ref=row['ref']

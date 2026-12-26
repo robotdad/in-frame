@@ -53,6 +53,38 @@ class Reviews(unittest.TestCase):
         self.assertEqual(store.submit(self.body()),200)
         self.assertEqual(json.loads(store.get('reviews')[0]),[])
 
+    def test_cast_stills_are_scoped_and_opaque(self):
+        actor=self.person
+        other='e'*32
+        self.title['portraits']=[actor]
+        def candidate(source,group,method):
+            return dict(src=f'samples/{source}/{group}-1.jpg',method=method,
+                        ref=f"{source}/{'b'*64}/{group}")
+        def person(look):
+            self.title['looks']={actor:look}
+            publish(self.store.feed,dict(titles=[self.title]))
+            store=ReviewStore(self.root)
+            data=json.loads(store.get('reviews/'+self.row['id'])[0])
+            for private in (self.key,other,self.person,'samples/','references/'):
+                self.assertNotIn(private,json.dumps(data))
+            return data['cast'][0]
+        approved=person(candidate(other,2,'approved'))
+        self.assertTrue(approved['look']['otherEpisode'])
+        self.assertEqual(approved['look']['method'],'approved')
+        self.assertTrue(approved['photo'])
+        same=person(candidate(self.key,1,'auto'))
+        self.assertFalse(same['look']['otherEpisode'])
+        self.assertEqual(same['look']['method'],'auto')
+        for bad in (None,{},candidate(self.key,4,'approved'),candidate(self.key,1,'review'),
+                    dict(candidate(other,2,'approved'),src='../secret.jpg'),
+                    dict(candidate(other,2,'auto'),src=f'samples/{self.key}/2-1.jpg'),
+                    dict(candidate(other,2,'auto'),src=f'samples/{other}/3-1.jpg')):
+            self.assertNotIn('look',person(bad))
+        self.title['animation']=True
+        self.assertNotIn('look',person(candidate(other,2,'auto')))
+        self.assertIsNone(person(candidate(other,2,'approved'))['photo'])
+        self.assertIn('look',person(candidate(other,2,'approved')))
+
     def test_stale(self):
         for body in (b'null',b'broken',self.body('wrong'),self.body(self.person)):
             self.assertEqual(self.store.submit(body),400)

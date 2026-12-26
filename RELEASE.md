@@ -1,7 +1,7 @@
-# In Frame v0.1.0-preview.4
+# In Frame v0.1.0-preview.5
 
-**Review cast** keeps the thumbnail overview. Open an episode or movie and scroll through every pending match. Tap a match to expand its cast picker, or jump straight to one from the overview.
+Open a pending match in **Review cast** and tap **Choose by photo**. The scene samples stay visible while you scroll the cast or filter by character or actor. Tap a picture to compare it. Only **Confirm** saves the cast choice.
 
-Confirm or leave a match unnamed in place. The other groups stay available in their original order. Later keeps the match pending. Close or Back restores the filtered title list and scroll position.
+The picker distinguishes approved stills, automatic matches and Jellyfin portraits. **Series** marks a picture from another episode. Animated titles can show manually approved character samples. They never use actor portraits to identify a drawing.
 
-Only the phone interface changes in the signed bundle. Existing decisions and cast data are compatible. This release makes no automatic character assignments.
+Show-specific pictures require the optional stills in the review feed. Existing feeds and decisions remain compatible. The release contains no library data and makes no automatic approvals.
