@@ -50,6 +50,9 @@ class Library:
         self.metadata=lru_cache(maxsize=12)(self.subtitle_metadata)
         self.until=0
         self.keys=set()
+        self.credit_lock=threading.Lock()
+        self.credit_check=0
+        self.credit_version=self.index_version()
         self.directory=Directory()
         self.scenes=Scenes(self.reviews,self.directory)
         for k in titles():
@@ -61,6 +64,30 @@ class Library:
             self.directory.attach(cat,movie)
             self.movies.append(movie)
             self.sources[cat['id'],cat['sources'][0]['Id']]=k
+
+    @staticmethod
+    def index_version():
+        try:stat=(DATA/'credits/index.json').stat()
+        except OSError:return None
+        return stat.st_mtime_ns,stat.st_size,stat.st_ino
+
+    def refresh_credits(self):
+        if time.monotonic()<self.credit_check or not self.credit_lock.acquire(False):return
+        try:
+            self.credit_check=time.monotonic()+5
+            version=self.index_version()
+            if version is None or version==self.credit_version:return
+            directory=Directory(DATA)
+            for movie in self.movies:
+                directory.attach(read(DATA/(movie['key']+'-catalog.json')),movie)
+            if version==self.index_version():
+                with self.lock:
+                    self.directory=self.scenes.directory=directory
+                    self.credit_version=version
+                    self.until=0
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError):
+            print('Keeping previous cast index until the next refresh.',flush=True)
+        finally:self.credit_lock.release()
 
     def item(self,ident):
         if not self.auth or not re.fullmatch('[a-fA-F0-9]{32}',ident):return {}
@@ -140,6 +167,8 @@ class Library:
             return self.last
 
 def resource(lib,name,settings=None):
+    if name in ('settings','status') or name.startswith('search?q='):
+        lib.refresh_credits()
     mime='application/json'
     cache='no-store'
     if name=='':

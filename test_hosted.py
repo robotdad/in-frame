@@ -30,6 +30,22 @@ class HostedTests(unittest.TestCase):
         self.assertFalse(json.loads(self.get('settings',('b',))[1][0])['owner'])
         self.assertEqual(json.loads(self.get('_house/health')[1][0]),{'ready':True,'active':False})
 
+    def test_new_credit_snapshot(self):
+        root=Path(self.tmp.name)
+        (root/'credits').mkdir()
+        index=root/'credits/index.json'
+        with patch('core.DATA',root):
+            index.write_text(json.dumps({'a':dict(kind='Movie',title='New title',cast={})}))
+            self.app.lib.credit_check=0
+            self.get('settings',('a',))
+            directory=self.app.lib.directory
+            self.assertEqual(directory.items['a']['title'],'New title')
+            self.assertIs(directory,self.app.lib.scenes.directory)
+            index.write_text('{')
+            self.app.lib.credit_check=0
+            self.get('settings',('a',))
+            self.assertIs(directory,self.app.lib.directory)
+
     def test_owner_reviews(self):
         with patch.object(self.app.lib.reviews,'get',return_value=(b'[]','application/json','no-store')):
             for path in ('reviews','reviews/photo/abc','reviews/abc'):

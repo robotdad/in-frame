@@ -39,6 +39,8 @@ Use an isolated worker with authorized source video and locally supplied models.
 
 The match window covers the previous four seconds. Just seen covers the preceding 30 seconds. These are face matches, not scene boundaries. Profiles, photos in a scene, obscured faces and rapid cuts can lead to missing or incorrect matches.
 
+When refreshing credits on a running host, atomically replace `credits/index.json` last. In Frame checks for a new snapshot every five seconds during playback polling or search. An unreadable snapshot leaves the previous directory in service.
+
 ## Live timelines
 
 A compact live timeline can be used without rendering stills or rebuilding a preview. A trusted matcher supplies `jobs/matching/scenes/ITEM.json` in the external data root and a matching cast index. Replace each file atomically. See [the test fixture](test_scenes.py). The first version uses
