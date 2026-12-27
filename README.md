@@ -12,7 +12,9 @@ Open a title for its description, genres and cast in library billing order. Tap 
 
 Optional supplemental credits and portrait references can come from Seerr. Imported image filenames allow the server to fetch missing portraits from TMDB. See [photo sources and privacy](DATA.md#profiles-and-photos). This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-**Review cast** shows a strip of pending scene samples for each title. Open the title to scroll all its pending matches or tap a thumbnail to jump directly to that group. Expand a match and choose **Choose by photo** when images are available. The scene samples stay in view while you scroll or filter by character or actor. Tap a picture to compare it, then **Confirm** to save. Closing the photo picker leaves your choice unchanged. Closing the episode restores the filtered title list.
+**Review cast** opens on **Suggestions** when available. Switch to **Unidentified** for faces without a proposed actor or **Animation** for character reviews. Search narrows the counts across all three lists. Open a title to scroll through that category or tap a thumbnail to jump to a match. **Choose by photo** lets you compare the samples with the cast. Tap a picture, then **Confirm** to save. Closing the episode restores the filtered title list.
+
+Use **Dismiss** for a false detection or a group that should stay unnamed. It leaves the shared queue immediately. For 30 seconds, **Undo** can restore it from the open title or the review list in the same tab. **Later** keeps a match pending.
 
 **Approved** identifies a still from a confirmed group. **Auto match** marks a suggestion from the scanner. **Series** means the picture comes from another episode. **Jellyfin** identifies a general cast portrait. Available pictures depend on the review feed. Animated reviews use character and voice credits with manually approved character pictures when available. The app does not identify voices from audio.
 

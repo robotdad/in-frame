@@ -5,11 +5,13 @@ import os
 from pathlib import Path
 import re
 import threading
+import time
 
 from filmography import handle
 from library_data import read
 
 _lock=threading.Lock()
+UNDO_SECONDS=30
 
 @contextmanager
 def exclusive(folder):
@@ -37,6 +39,7 @@ class ReviewStore:
     def __init__(self,root,destination=None):
         self.root=root
         self.destination=destination or root
+        self.holds=self.destination/'dismissals.json'
         self.feed=root/'queue-feed.json'
         self.version=None
         self.photos={}
@@ -94,8 +97,9 @@ class ReviewStore:
                     raise ValueError('Invalid review reference')
                 token=handle(ref)
                 pics=[dict(src=photo(p['src']),time=p['time']) for p in row['pics']]
+                candidate=row['person']
                 cards[token]=(ref,dict(id=token,pics=pics,count=row['count'],reasons=row['reasons'],
-                                       person=handle(row['person']) if not animation and row['person'] else None))
+                                       person=handle(candidate) if not animation and candidate in section['cast'] else None))
             token=handle('review/'+key)
             summary=dict(id=token,title=section['title'],detail=section['detail'],item=section['item'],
                          animation=animation)
@@ -110,6 +114,26 @@ class ReviewStore:
                 return self.gallery
         except (OSError,ValueError,TypeError,KeyError):return {}
 
+    def pending_dismissals(self):
+        return read(self.holds) if self.holds.is_file() else {}
+
+    def finalize(self):
+        # The decision mirror is append-only. A reversible dismissal must never
+        # reach it until the deadline. The watcher also drains holds after restart.
+        if not self.pending_dismissals():return
+        with exclusive(self.destination):
+            pending=self.pending_dismissals()
+            now=time.time()
+            expired=[ref for ref,hold in pending.items() if hold['until']<=now]
+            if not expired:return
+            done=decisions(self.destination)
+            for ref in expired:
+                done.setdefault(ref,'skip')
+                del pending[ref]
+            publish(self.destination/'decisions.json',done)
+            publish(self.holds,pending)
+        self.notify()
+
     def get(self,path):
         if not self.feed.is_file() or not self.destination.is_dir():return None
         try:
@@ -119,13 +143,14 @@ class ReviewStore:
                     file=self.photos.get(path[14:])
                     if not file or not file.resolve().is_relative_to(self.root.resolve()):return None
                     return file.read_bytes(),'image/jpeg','no-store'
-                done=decisions(self.destination)
+                done=decisions(self.destination).keys() | self.pending_dismissals().keys()
                 if path=='reviews':
                     data=[]
                     for summary,cards,_,_ in self.titles.values():
                         pending=[card for ref,card in cards.values() if ref not in done]
                         if pending:
-                            examples=[dict(id=c['id'],src=next((p['src'] for p in c['pics'] if p['src']),None))
+                            examples=[dict(id=c['id'],suggested=bool(c['person']),
+                                           src=next((p['src'] for p in c['pics'] if p['src']),None))
                                       for c in pending]
                             data.append(dict(summary,count=len(pending),examples=examples))
                 elif path[8:] in self.titles:
@@ -140,8 +165,13 @@ class ReviewStore:
         if not self.feed.is_file() or not self.destination.is_dir():return 404
         try:
             entry=json.loads(body)
-            if not isinstance(entry,dict) or set(entry)!={'title','card','person'} or not all(
-                    isinstance(v,str) for v in entry.values()):return 400
+            if not isinstance(entry,dict) or not all(isinstance(v,str) for v in entry.values()):return 400
+            action=entry.get('person')
+            fields={'title','card','person'}
+            if action in ('dismiss','undo'):
+                fields.add('nonce')
+                if not re.fullmatch('[0-9a-f]{32}',entry.get('nonce','')):return 400
+            if set(entry)!=fields:return 400
         except (ValueError,RecursionError):return 400
         try:
             with exclusive(self.destination):
@@ -150,16 +180,31 @@ class ReviewStore:
                 if not title or entry['card'] not in title[1]:return 409
                 _,cards,_,people=title
                 ref,_=cards[entry['card']]
-                pid='skip' if entry['person']=='skip' else people.get(entry['person'])
-                if not pid:return 400
                 done=decisions(self.destination)
                 if ref in done:return 409
+                pending=self.pending_dismissals()
+                hold=pending.get(ref)
+                if action=='undo':
+                    if not hold or hold['nonce']!=entry['nonce'] or time.time()>=hold['until']:return 409
+                    del pending[ref]
+                    publish(self.holds,pending)
+                    return 200
+                if hold:return 409
+                if action=='dismiss':
+                    pending[ref]=dict(nonce=entry['nonce'],until=time.time()+UNDO_SECONDS)
+                    publish(self.holds,pending)
+                    return 200
+                pid='skip' if action=='skip' else people.get(action)
+                if not pid:return 400
                 done[ref]=pid
                 publish(self.destination/'decisions.json',done)
         except (OSError,ValueError,TypeError,KeyError):return 503
+        self.notify()
+        return 200
+
+    def notify(self):
         if self.after_save:
             try:self.after_save()
             except Exception:
                 # The durable choice remains valid. The next producer run retries projection.
                 print('Saved review. Assignment refresh pending.',flush=True)
-        return 200

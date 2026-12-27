@@ -178,6 +178,9 @@ class Library:
         next_added=0
         running=False
         while True:
+            try:self.reviews.finalize()
+            except (OSError,ValueError,TypeError,KeyError):
+                print('Review dismissal retry',flush=True)
             try:
                 self.refresh_credits()
                 queue=self.scheduler

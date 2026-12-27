@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
 from reviews import ReviewStore,decisions,publish
 
@@ -49,7 +50,7 @@ class Reviews(unittest.TestCase):
         self.assertEqual(data['cast'][0]['role'],'Pilot (voice)')
         self.assertIsNone(data['cast'][0]['photo'])
         self.assertIsNone(data['cards'][0]['person'])
-        self.assertEqual(row['examples'],[dict(id=self.card['id'],src=self.card['pics'][0]['src'])])
+        self.assertEqual(row['examples'],[dict(id=self.card['id'],suggested=False,src=self.card['pics'][0]['src'])])
         self.assertEqual(store.submit(self.body()),200)
         self.assertEqual(json.loads(store.get('reviews')[0]),[])
 
@@ -104,6 +105,59 @@ class Reviews(unittest.TestCase):
         publish(self.store.feed,dict(titles=[self.title]))
         self.assertEqual(self.store.submit(self.body()),409)
         self.assertEqual(decisions(self.root),{})
+
+    def action(self,action,nonce='d'*32):
+        return json.dumps(dict(json.loads(self.body(action)),nonce=nonce)).encode()
+
+    def test_queue_categories(self):
+        other=dict(self.title['cards'][0],ref=self.ref[:-1]+'5',person=None)
+        self.title['cards'].append(other)
+        publish(self.store.feed,dict(titles=[self.title]))
+        examples=json.loads(self.store.get('reviews')[0])[0]['examples']
+        self.assertEqual([x['suggested'] for x in examples],[True,False])
+        self.title['animation']=True
+        publish(self.store.feed,dict(titles=[self.title]))
+        row=json.loads(self.store.get('reviews')[0])[0]
+        self.assertTrue(row['animation'])
+        self.assertFalse(any(x['suggested'] for x in row['examples']))
+
+    def test_dismiss_then_undo(self):
+        self.assertEqual(self.store.submit(self.body('dismiss')),400)
+        self.assertEqual(self.store.submit(self.action('undo','bad')),400)
+        self.assertEqual(self.store.submit(self.action('dismiss')),200)
+        reopened=ReviewStore(self.root)
+        self.assertEqual(json.loads(reopened.get('reviews')[0]),[])
+        self.assertEqual(json.loads(reopened.get('reviews/'+self.row['id'])[0])['cards'],[])
+        self.assertEqual(reopened.submit(self.body()),409)
+        self.assertEqual(reopened.submit(self.action('undo','f'*32)),409)
+        self.assertEqual(decisions(self.root),{})
+        self.assertEqual(reopened.submit(self.action('undo')),200)
+        self.assertEqual(json.loads(reopened.get('reviews')[0]),[self.row])
+        self.assertEqual(reopened.submit(self.body()),200)
+        self.assertEqual(reopened.submit(self.action('undo')),409)
+        self.assertEqual(decisions(self.root),{self.ref:self.person})
+
+    def test_dismissal_deadline_and_restart(self):
+        with patch('reviews.time.time',return_value=100):
+            self.assertEqual(self.store.submit(self.action('dismiss')),200)
+        reopened=ReviewStore(self.root)
+        with patch('reviews.time.time',return_value=129):
+            reopened.finalize()
+            self.assertEqual(decisions(self.root),{})
+        with patch('reviews.time.time',return_value=130):
+            self.assertEqual(reopened.submit(self.action('undo')),409)
+            reopened.finalize()
+            reopened.finalize()
+        self.assertEqual(decisions(self.root),{self.ref:'skip'})
+        self.assertEqual(reopened.pending_dismissals(),{})
+        self.assertEqual(reopened.submit(self.action('undo')),409)
+
+    def test_stale_undo_does_not_cancel_a_new_dismissal(self):
+        self.assertEqual(self.store.submit(self.action('dismiss')),200)
+        self.assertEqual(self.store.submit(self.action('undo')),200)
+        self.assertEqual(self.store.submit(self.action('dismiss','e'*32)),200)
+        self.assertEqual(self.store.submit(self.action('undo')),409)
+        self.assertEqual(self.store.submit(self.action('undo','e'*32)),200)
 
     def test_first_decision_wins(self):
         with ThreadPoolExecutor(2) as workers:
